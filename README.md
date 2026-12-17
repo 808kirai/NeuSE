@@ -310,6 +310,8 @@ HIT-UAV by Suo et al., Scientific Data 10, 227 (2023), shared under CC BY 4.0 at
 
 Settings
 
+Every setting is optional. `.env.example` lists the field unit's and dashboard's with their defaults and how to load them, and `deploy/.env.example` the command center's.
+
 - `NEUSE_DETECTOR` - `person-check` by default, `person-cnn` for the MindSpore CNN, `warm-spots` for the first baseline, or `mindyolo` for a model trained on ModelArts
 - `NEUSE_FRAME_SCALE` - Resizes frames before the person check, so people are about 15 pixels tall. Defaults to `1`
 - `NEUSE_CAMERA_FOV` - How wide the camera sees across and down the frame in degrees, like `45,37`. Used to place sightings on the ground
@@ -342,6 +344,8 @@ Settings
 - `NEUSE_DEBUG` - Off by default, set to `1` for Flask debug mode on a trusted dev machine only
 - `NEUSE_SENSOR_RANGE` - Fixed `low,high` scale for 16 bit or float frames, in the camera's own units. Unset, each frame is scaled to its own range, which can make the warmest patch of a cold empty scene look hot. For a camera reporting hundredths of a kelvin, `27315,31315` covers 0 to 40 C
 - `NEUSE_TIMING_TESTS` - Set to `1` to also run the two speed checks in the tests
+- `NEUSE_TEST_MYSQL_URL` - An empty MySQL test database, like `mysql://root:pw@127.0.0.1:3306/neuse_test`, to run the storage tests against MySQL as well. They drop and recreate tables, so never point it at a real database
+- `NEUSE_TEST_MYSQL_REQUIRED` - Set to `1` to fail instead of skip when that database cannot be reached, as CI does
 
 Performance
 
