@@ -13,11 +13,9 @@ from src.mindyolo_detector import mindyolo_detector
 from src.person_check import person_check
 from src.person_cnn import person_cnn
 
-# warnings about skipped frames go to the standard python log
 log = logging.getLogger(__name__)
 
 # saved with each detection so results from different detectors can be told apart
-# these are the same names used to choose a detector
 detector_name = "warm-spots"
 person_check_name = "person-check"
 mindyolo_name = "mindyolo"
@@ -26,29 +24,20 @@ detectors = (person_check_name, person_cnn_name, detector_name, mindyolo_name)
 # detectors trained on hit-uav's 640 by 512 frames, which work on frames of that kind
 classical_trained = (person_check_name, person_cnn_name)
 
-# frame size the person check was trained on, width and height
 trained_size = (640, 512)
 # most detections held in memory while the database cannot be written
 max_unsaved = 5000
 
 
-# finds people in thermal frames with one of four detectors
-# person-check scores small warm spots with a small trained check and gives a confidence
-# person-cnn scores warm spots at two sizes with a small convolutional network trained with mindspore
-# warm-spots flags any bright area of the right size and gives no confidence
-# mindyolo runs a yolov8 model trained on modelarts with mindspore lite, see training/README.md
-# the rgb frame is accepted but not used yet
+# finds people in thermal frames with the detector in config.detector, the rgb frame is not used yet
 class thermal_pipeline:
     def __init__(self, detector=None):
-        # writes detections to the local database
         self.logger = data_logger()
         # reuse clahe instead of building it every frame
         grid = config.clahe_tile_grid
         self.clahe = cv2.createCLAHE(clipLimit=config.clahe_clip_limit, tileGridSize=(grid, grid))
-        # time spent on the last frame in ms, and on recent frames for the average
         self.last_latency_ms = None
         self.recent_ms = deque(maxlen=100)
-        # frames seen, and when the status row was last written
         self.frames = 0
         # minus infinity so the first frame always writes one
         self.last_status = float("-inf")
@@ -56,13 +45,11 @@ class thermal_pipeline:
         self.unsaved = []
         # so the frame size warning shows once
         self.warned_about_size = False
-        # ground squares covered since they were last saved, (row, col) to (last seen, frames)
         self.covered = {}
         # when the detector last handled a frame it could see through, and whether the camera is blind now
         self.searched_at = now()
         self.blind = False
 
-        # pick the detector, the person check needs its trained weights
         self.detector = detector or config.detector
         if self.detector not in detectors:
             raise ValueError(f"unknown detector {self.detector}, use one of {detectors}")
@@ -74,7 +61,6 @@ class thermal_pipeline:
                 self.checker = mindyolo_detector(config.mindyolo_path, config.mindyolo_threshold,
                                                  device=config.mindyolo_device, checksum=config.mindyolo_sha256)
             except (ImportError, OSError, RuntimeError, ValueError) as err:
-                # keep detecting with the person check instead of stopping the unit
                 log.warning("could not load the mindyolo model, using person-check, %s", err)
                 self.detector = person_check_name
         if self.detector == person_cnn_name:
@@ -94,12 +80,8 @@ class thermal_pipeline:
                 self.detector = detector_name
 
     def process_frames(self, rgb_frame=None, thermal_frame=None, position=None, pose=None):
-        # main entry point, called once per pair of camera frames
-        # returns a list of detections, empty when nothing is found
-        # rgb_frame is accepted now so callers stay the same once rgb fusion is added
-        # position is the unit's latitude and longitude for this frame, the configured one when not given
-        # pose is the unit's altitude in metres above ground, heading in degrees from north and camera tilt
-        # in degrees below level, when given each sighting is placed on the ground instead of at the unit
+        # rgb_frame is accepted so callers stay the same once rgb fusion is added
+        # pose (altitude m, heading, tilt) places each sighting on the ground instead of at the unit
 
         # time only the detection so the number reflects the detector itself
         start = time.perf_counter()
@@ -123,7 +105,6 @@ class thermal_pipeline:
         return hits
 
     def flush(self):
-        # saves the status note and the ground covered since the last save
         # called every few seconds, and once more when a unit stops so nothing is left in memory
         try:
             average = sum(self.recent_ms) / len(self.recent_ms) if self.recent_ms else None
@@ -197,14 +178,11 @@ class thermal_pipeline:
             self.unsaved.pop(0)
 
     def _detect(self, thermal_frame, min_score=None):
-        # returns the people found in one thermal frame
         # min_score overrides the person check threshold, scoring uses 0 to keep every candidate
 
-        # no thermal frame means nothing to detect
         if not isinstance(thermal_frame, np.ndarray) or thermal_frame.size == 0:
             return []
 
-        # turn whatever the camera gives into 8 bit grayscale
         thermal_gray = self._to_gray_uint8(thermal_frame)
         if thermal_gray is None:
             log.warning("skipping thermal frame with unsupported shape %s", thermal_frame.shape)
@@ -215,10 +193,8 @@ class thermal_pipeline:
 
         # opencv can still reject odd frames, so skip them instead of crashing
         try:
-            # boost contrast to cut background clutter
             enhanced = self.clahe.apply(thermal_gray)
 
-            # keep only the hottest areas
             _, heat_mask = cv2.threshold(enhanced, config.thermal_threshold, 255, cv2.THRESH_BINARY)
 
             # label each hot area with its box and pixel count in one pass
@@ -231,13 +207,10 @@ class thermal_pipeline:
         # row 0 is the background, the rest are warm areas
         stats = stats[1:]
         areas = stats[:, cv2.CC_STAT_AREA]
-        # skip specks and oversized areas
         keep = stats[(areas >= config.min_blob_area) & (areas <= config.max_blob_area)]
 
-        # turn each warm area into a detection
         hits = []
         for x, y, w, h, _ in keep.tolist():
-            # box around the area as x, y, width and height in pixels
             hits.append({
                 "bbox": [x, y, w, h],
                 # no model so no confidence to report
@@ -250,7 +223,6 @@ class thermal_pipeline:
         return hits
 
     def _model_hits(self, thermal_gray, min_score):
-        # runs the person check or the mindyolo model and turns their boxes into detections
         height, width = thermal_gray.shape
 
         # resize so people are about the size the person check was trained on, boxes are scaled back below
@@ -284,7 +256,6 @@ class thermal_pipeline:
                 continue
             hits.append({
                 "bbox": [x0, y0, x1 - x0, y1 - y0],
-                # chance this is a person, 0 to 1
                 "confidence": float(score),
                 "thermal_peak": int(np.max(thermal_gray[y0:y1, x0:x1])),
                 "detector": self.detector,
@@ -293,10 +264,7 @@ class thermal_pipeline:
 
     @staticmethod
     def _to_gray_uint8(frame):
-        # returns an 8 bit grayscale version of the frame
-        # or None when the shape is not one we can read
 
-        # accept grayscale or bgr frames
         # colour frames that are not 8 bit are averaged across channels
         if frame.ndim == 3 and frame.shape[2] == 3:
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.dtype == np.uint8 else frame.mean(axis=2)
@@ -310,7 +278,6 @@ class thermal_pipeline:
         if gray.dtype == np.uint8:
             return gray
 
-        # scale 16 bit or float sensor data to 0 to 255
         gray = np.nan_to_num(gray.astype(np.float32), posinf=0.0, neginf=0.0)
 
         # a fixed range keeps a cold scene dark instead of stretching it
@@ -330,9 +297,7 @@ class thermal_pipeline:
         return np.clip(scaled, 0, 255).astype(np.uint8)
 
 
-
-# quick check with one fake warm body in an empty scene
-# run with python -m src.pipeline
+# quick check with one fake warm body, python -m src.pipeline
 if __name__ == "__main__":
     # a big made up warm shape, so this uses the warm-spots detector
     engine = thermal_pipeline(detector_name)

@@ -52,7 +52,6 @@ def find_spots(gray):
 
 
 def inputs(gray, limit=None):
-    # the network's inputs for every spot in a frame
     # returns patches shaped (spots, 2, 32, 32), scalars shaped (spots, 11) and each spot's box
     # channel 0 is the frame scaled by its own brightness and spread, so day and night look alike
     # channel 1 is the local contrast, how much warmer each pixel is than its surroundings
@@ -88,9 +87,8 @@ def inputs(gray, limit=None):
 
 
 def conv(x, weight, bias, stride=1):
-    # a 3 by 3 convolution with one pixel of zero padding, the same as mindspore's Conv2d with pad_mode pad
-    # x is channels last, (batch, height, width, in), and weight is mindspore's (out, in, 3, 3)
-    # the nine shifted copies of x are laid side by side so the whole layer is one matrix multiply
+    # 3 by 3 convolution as one matrix multiply over nine shifted copies, matching mindspore's Conv2d pad_mode pad
+    # x is (batch, height, width, in), weight is mindspore's (out, in, 3, 3)
     batch, height, width, channels = x.shape
     height, width = height // stride, width // stride
     padded = np.pad(x, ((0, 0), (1, 1), (1, 1), (0, 0)))
@@ -105,13 +103,11 @@ def conv(x, weight, bias, stride=1):
 
 
 def pool(x):
-    # 2 by 2 max pooling with stride 2, channels last
     batch, height, width, channels = x.shape
     return x.reshape(batch, height // 2, 2, width // 2, 2, channels).max(axis=(2, 4))
 
 
 def forward(weights, patches, scalars):
-    # the network's raw outputs, column 0 is the person score before calibration
     # columns 1 to 4 are the box shift and log size, the same layout as the training script
     x = np.ascontiguousarray(patches.astype(np.float32).transpose(0, 2, 3, 1))
     # the first layer steps two pixels at a time, which halves the patch to 16 by 16 more cheaply than pooling
@@ -126,7 +122,6 @@ def forward(weights, patches, scalars):
 
 
 class person_cnn:
-    # loads the trained weights and finds people in 8 bit thermal frames
     def __init__(self, path, limit=None, batch=256):
         # refuses weights that do not match their recorded checksum, see src/integrity.py
         verify(path)
@@ -155,7 +150,6 @@ class person_cnn:
         return 1 / (1 + np.exp(-logit))
 
     def fit_boxes(self, raw, boxes):
-        # moves and resizes each spot box to the person around it
         shift = raw[:, 1:5] * self.box_std + self.box_mean
         fitted = []
         for (x, y, w, h), (dx, dy, log_w, log_h) in zip(boxes, shift):
@@ -165,7 +159,6 @@ class person_cnn:
         return fitted
 
     def detect(self, gray, threshold=None):
-        # returns (box, score) pairs for one frame
         # threshold None uses the one tuned on the validation images, 0 keeps every spot for map
         patches, scalars, boxes = inputs(gray, self.limit)
         if not boxes:

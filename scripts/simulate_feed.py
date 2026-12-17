@@ -18,14 +18,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# put the project root on the path so src can be imported
+# so src can be imported
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.pipeline import thermal_pipeline
 
 
 def synthetic_thermal_frame(step, rng, height=480, width=640, targets=2):
-    # builds one fake thermal frame
     # step moves the warm bodies a little so each frame is different
 
     # cool noisy background like rubble at night
@@ -50,7 +49,6 @@ def to_raw16(frame, rng, dead_pixels=0):
 
 
 def replay(args):
-    # sends real thermal images through the configured detector in name order
     images = sorted(Path(args.replay).glob("*.jpg")) + sorted(Path(args.replay).glob("*.png"))
     if not images:
         sys.exit(f"no jpg or png images in {args.replay}")
@@ -63,7 +61,6 @@ def replay(args):
 
 
 def main():
-    # read the command line options
     parser = argparse.ArgumentParser(description="feed generated thermal frames through the pipeline")
     parser.add_argument("--frames", type=int, default=60, help="how many frames to process")
     parser.add_argument("--interval", type=float, default=1.0, help="seconds between frames")
@@ -77,7 +74,6 @@ def main():
         replay(args)
         return
 
-    # a fixed seed makes every run produce the same frames
     rng = np.random.default_rng(args.seed)
     pipe = thermal_pipeline("warm-spots")
 

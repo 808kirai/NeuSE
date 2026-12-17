@@ -17,7 +17,6 @@ checksums_name = "checksums.txt"
 
 
 class integrity_error(ValueError):
-    # a model file whose checksum does not match the one recorded for it
     pass
 
 
@@ -31,7 +30,6 @@ def sha256(path):
 
 
 def listed(folder):
-    # the checksums recorded in a folder's checksums.txt, file name to hex, empty when there is none
     found = {}
     path = Path(folder) / checksums_name
     if not path.exists():
@@ -46,9 +44,7 @@ def listed(folder):
 
 
 def verify(path, expected=None):
-    # checks a model file before it is loaded
-    # returns True when it matches its checksum, False when there is no checksum for it
-    # raises integrity_error when it does not match
+    # True on a match, False when no checksum is recorded, raises integrity_error on a mismatch
     path = Path(path)
     expected = (expected or listed(path.parent).get(path.name) or "").lower()
     if not expected:

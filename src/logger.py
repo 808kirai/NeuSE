@@ -8,7 +8,6 @@ from src.config import check_unit_id, config
 
 log = logging.getLogger(__name__)
 
-# one row per detection
 # uid stays the same everywhere, so the command center can tell a resent detection from a new one
 # synced_at stays empty until the command center confirms it has the detection
 # sync_error holds the reason when the command center refused it, such a row waits until it is retried by hand
@@ -79,7 +78,6 @@ warned_about_folder = False
 
 
 def connect():
-    # open the shared database
     # callers wrap it in closing so the file is released, which matters on windows
     # the pipeline and the sync process write at the same time, so wait for the other instead of failing
     return sqlite3.connect(config.db_path, timeout=10)
@@ -103,7 +101,6 @@ class data_logger:
                         config.db_path)
             warned_about_folder = True
 
-        # create the tables or upgrade older ones
         # closing releases the file and the inner with commits the changes
         with closing(connect()) as conn, conn:
             # write ahead logging lets the dashboard and sync read while the pipeline writes
@@ -119,9 +116,7 @@ class data_logger:
                     if name not in existing:
                         conn.execute(f"alter table {table} add column {name} {kind}")
 
-            # the first version marked a refused detection as sent, with the reason next to it
-            # so it was never counted or tried again, mark those as refused instead so they show up
-            # newer versions never set both, so this only touches rows from before the change
+            # the first version marked refused detections as sent, so they were never counted or retried, mark them refused
             conn.execute("update detections set synced_at = null where synced_at is not null and sync_error is not null")
 
             # older rows get an id and this unit's name so they can be sent too
@@ -133,10 +128,7 @@ class data_logger:
             conn.execute("create index if not exists detections_unsent on detections (synced_at, id)")
 
     def log_events(self, hits, latency_ms, position=None, when=None):
-        # save all detections from one frame in one go
-        # every detection in a frame shares the same time and processing time
-        # position is the unit's latitude and longitude when the frame was taken, the configured one if not given
-        # a hit can carry its own position worked out on the ground, otherwise it is placed at the unit
+        # a frame's detections share its time, position falls back to the unit's own
         # when is the frame's time, given when the write was held back by a database error
         ts = when or now()
         unit_position = position or (config.default_lat, config.default_lon)
@@ -155,10 +147,7 @@ class data_logger:
             """, rows)
 
     def note_status(self, position, detector, frames, avg_latency_ms=None, searched_at=None):
-        # overwrite the unit's single status row
-        # avg_latency_ms is the mean time per frame over recent frames, with or without detections
-        # searched_at is when the detector last handled a frame it could see through, now when not given
-        # it is the time the command center measures how long a unit has not been searching from
+        # searched_at is when the detector last saw through a frame, the command center measures not searching from it
         lat, lon = position or (config.default_lat, config.default_lon)
         with closing(connect()) as conn, conn:
             conn.execute("""
@@ -182,7 +171,6 @@ def note_coverage(cells):
 
 
 def read_status():
-    # the unit's latest status as a dict, or None before the pipeline has run
     with closing(connect()) as conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute(

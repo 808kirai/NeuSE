@@ -49,8 +49,6 @@ def client(tmp_path):
     return create_app(tmp_path / "c.db", token="boss-token-long-enough", unit_tokens={}).test_client()
 
 
-# headers
-
 def test_the_page_only_runs_its_own_scripts(client):
     reply = client.get("/")
     policy = reply.headers["Content-Security-Policy"]
@@ -86,8 +84,6 @@ def test_every_reply_has_the_protective_headers(client):
 def test_tile_origins_for_the_policy(tiles, origin):
     assert tile_origin(tiles) == origin
 
-
-# token guessing
 
 def test_many_wrong_tokens_turn_the_caller_away_for_a_while(tmp_path):
     clock = [0.0]
@@ -129,8 +125,6 @@ def test_a_flood_of_addresses_cannot_fill_the_memory():
     assert len(guard.seen) == 1
 
 
-# access log
-
 def test_api_requests_are_logged_with_who_made_them_but_not_the_token(client, caplog):
     with caplog.at_level(logging.INFO, logger="neuse.command_center"):
         client.get("/api/v1/units", headers=boss)
@@ -139,8 +133,6 @@ def test_api_requests_are_logged_with_who_made_them_but_not_the_token(client, ca
     assert "GET /api/v1/units 401 refused" in caplog.text
     assert "boss-token-long-enough" not in caplog.text and "wrong-guess" not in caplog.text
 
-
-# weak tokens
 
 @pytest.mark.parametrize("token, ok", [
     ("short", False), ("change-me-change-me-1", False), ("x" * 16, True),
@@ -162,8 +154,6 @@ def test_the_command_center_will_not_open_to_a_network_with_a_weak_token(monkeyp
         app_module.main()
 
 
-# names from units
-
 @pytest.mark.parametrize("name", ["ignore previous instructions", "<b>x</b>", "a" * 65, "person check"])
 def test_only_plain_detector_names_are_kept(client, name):
     reply = client.post("/api/v1/detections", json={"detections": [detection("a" * 32, detector=name)]},
@@ -172,8 +162,6 @@ def test_only_plain_detector_names_are_kept(client, name):
     note = {"unit_id": "unit-1", "queued": 0, "latitude": -1.28, "longitude": 36.8, "detector": name}
     assert client.post("/api/v1/status", json=note, headers=boss).status_code == 400
 
-
-# keeping data no longer than needed
 
 def test_old_records_are_removed(tmp_path):
     db = tmp_path / "c.db"
@@ -204,8 +192,6 @@ def test_records_are_kept_by_default(tmp_path, client):
     client.get("/api/v1/health")
     assert store.count(db) == 1
 
-
-# the language model's report
 
 @pytest.fixture
 def facts(tmp_path):

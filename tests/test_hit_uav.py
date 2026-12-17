@@ -113,7 +113,6 @@ def test_save_vis_writes_worst_frames(dataset, tmp_path):
     evaluate(load_split(dataset, "test"), vis_dir=vis, vis_count=1, min_blob_area=60)
     saved = list(vis.glob("*.jpg"))
     assert len(saved) == 1
-    # raw and marked frames side by side
     assert cv2.imread(str(saved[0])).shape == (512, 1280, 3)
 
 

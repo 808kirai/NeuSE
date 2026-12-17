@@ -31,7 +31,6 @@ metres_per_degree = 111320
 
 
 def flight_path(index, units, base, step, area=300.0, spacing=40.0, distance=600.0):
-    # position of unit index after step frames
     # units start around the base and each sweeps its own square in back and forth lines, like a search
     angle = 2 * math.pi * index / max(units, 1)
     centre_x, centre_y = distance * math.cos(angle), distance * math.sin(angle)
@@ -81,7 +80,6 @@ class link:
         self.down_for = 0
 
     def tick(self):
-        # moves one frame on and says whether the link is up
         if self.down_for > 0:
             self.down_for -= 1
             return False
@@ -93,8 +91,7 @@ class link:
 
 def run_unit(images, index, units, base, send, send_status, radio, frames, fps=1.0, sync_every=3,
              sleep=time.sleep, say=print, send_coverage=None):
-    # flies one unit for frames frames and returns how many sightings it made
-    # the database and unit name come from config, which the parent sets for each process
+    # flies one unit and returns its sightings, the parent sets its database and name
     from src import sync
     from src.config import config
     from src.pipeline import thermal_pipeline
@@ -139,7 +136,6 @@ def run_unit(images, index, units, base, send, send_status, radio, frames, fps=1
 
 
 def worker(args):
-    # one unit in its own process
     from src import sync
     images = sorted(Path(args.frames_dir).glob("*.jpg"))[args.index::args.units]
     if not images:

@@ -1,20 +1,10 @@
 """
 alerts for coordinators when an area gets several strong sightings in a short time
-an alert is always kept and shown on the map, and can also go out as a text message through huawei cloud smn
-a text reaches any phone, even on a 2g network, which matters where rescuers work
+kept on the map, and optionally texted through huawei cloud smn, since a text reaches any phone even on 2g
 
-an alert is raised when an area, sightings within 100 m of each other, has at least min_sightings
-with a confidence of at least min_confidence that reached the command center within the last window_minutes
-counting by arrival means a unit that was out of range still raises an alert when its backlog comes in,
-sightings older than max_age_minutes are left out since the people will have moved on
-an area near one already alerted stays quiet for quiet_minutes, so phones are not flooded
-
-to send texts, create an smn topic in huawei cloud with sms subscriptions for the coordinators' phones,
-install huaweicloudsdksmn, and set
-    NEUSE_SMN_TOPIC_URN, the topic's urn
-    NEUSE_SMN_REGION, for example af-south-1, the region huawei cloud suggests for africa
-    NEUSE_SMN_PROJECT_ID, the project id of that region
-    CLOUD_SDK_AK and CLOUD_SDK_SK, an access key pair, the names huawei cloud's own sdk uses
+an area is sightings within 100 m of each other, alerted at min_sightings of min_confidence or more within window_minutes
+counted by arrival, so a unit back in range still raises one, sightings older than max_age_minutes are left out
+an area near one already alerted stays quiet for quiet_minutes, settings are in README.md and docs/DEPLOY.md step 9
 """
 import logging
 import os
@@ -40,14 +30,12 @@ class settings:
         self.max_age_minutes = float(env.get("NEUSE_ALERT_MAX_AGE_MINUTES") or 120)
         # how near in metres an earlier alert must be to keep a new one quiet
         self.quiet_radius = 200.0
-        # the address coordinators open, added to texts so they can go straight to the map
         self.public_url = (env.get("NEUSE_PUBLIC_URL") or "").rstrip("/")
         self.topic_urn = env.get("NEUSE_SMN_TOPIC_URN") or ""
         self.region = env.get("NEUSE_SMN_REGION") or ""
         self.project_id = env.get("NEUSE_SMN_PROJECT_ID") or ""
         self.access_key = env.get("CLOUD_SDK_AK") or ""
         self.secret_key = env.get("CLOUD_SDK_SK") or ""
-        # an smn address of its own, such as a private vpc endpoint, the region's public address when empty
         self.endpoint = env.get("NEUSE_SMN_ENDPOINT") or ""
 
     def texts_on(self):
@@ -81,7 +69,7 @@ def smn_sender(config):
 
 
 def seen_when(newest, oldest):
-    # minutes ago the sightings were made, as "seen just now", "seen 4 min ago" or "seen 12 to 40 min ago"
+    # e.g. "seen 4 min ago" or "seen 12 to 40 min ago"
     if oldest <= 1:
         return "seen just now"
     if newest == oldest:
@@ -90,7 +78,6 @@ def seen_when(newest, oldest):
 
 
 def text_for(area, public_url):
-    # the alert in plain words, short enough for one text and free of square brackets
     confidence = f", highest confidence {area['highest_confidence']}" if area["highest_confidence"] is not None else ""
     text = (f"NeuSE alert: {reports.count(area['sightings'], 'strong sighting')} near "
             f"{area['latitude']}, {area['longitude']} by {', '.join(area['units'])}, "
@@ -101,8 +88,7 @@ def text_for(area, public_url):
 
 
 def check(db, config=None, sender=None, now=None):
-    # looks for areas that need an alert, saves each one and sends it, returns the alerts raised
-    # sender is a function taking a subject and text, None means alerts are only kept for the map
+    # sender None means alerts are only kept for the map
     config = config or settings()
     now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
     arrived = (now - timedelta(minutes=config.window_minutes)).isoformat(timespec="seconds")

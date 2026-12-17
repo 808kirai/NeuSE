@@ -22,7 +22,7 @@ import shutil
 import sys
 from pathlib import Path
 
-# put the project root on the path so src can be imported
+# so src can be imported
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.hit_uav import load_split, splits
@@ -35,7 +35,6 @@ def yolo_line(box, width, height, label=0):
 
 
 def prepare(source, out, data_root=None, with_bicycles=False):
-    # converts every split and returns how many images and people each has
     out = Path(out)
     root = (data_root or out.as_posix()).rstrip("/")
     summary = {}

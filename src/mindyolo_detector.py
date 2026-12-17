@@ -23,8 +23,6 @@ pad_value = 114
 
 
 def letterbox(gray, size):
-    # fits the frame inside a size by size square without stretching it
-    # returns the network input and how to map boxes back to the frame
     height, width = gray.shape[:2]
     scale = min(size / height, size / width)
     new_w, new_h = int(round(width * scale)), int(round(height * scale))
@@ -38,7 +36,6 @@ def letterbox(gray, size):
 
 
 def lite_runner(path, threads=4, device="cpu"):
-    # loads a .ms or .mindir model with mindspore lite and returns a function that runs one batch
     # device ascend runs it on an ascend npu, such as the orange pi aipro's, cpu works anywhere
     import mindspore_lite as mslite
 
@@ -68,7 +65,6 @@ def lite_runner(path, threads=4, device="cpu"):
 
 
 class mindyolo_detector:
-    # finds people in 8 bit thermal frames with a trained mindyolo model
     # runner takes the network input and returns its first output, tests pass their own
     def __init__(self, path=None, threshold=0.25, overlap=0.6, size=None, runner=None, most=1000, device="cpu",
                  checksum=None):
@@ -86,7 +82,6 @@ class mindyolo_detector:
         self.most = most
 
     def detect(self, gray, threshold=None):
-        # returns (box, score) pairs for one frame, boxes as x, y, width, height in frame pixels
         # threshold None uses the model's own, 0 keeps every box for scoring with map
         batch, scale, left, top = letterbox(gray, self.size)
         output = np.asarray(self.runner(batch), dtype=np.float32)

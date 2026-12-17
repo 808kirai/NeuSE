@@ -53,8 +53,6 @@ def offline(detections):
     raise sync.send_error("no link")
 
 
-# logging
-
 def test_each_detection_gets_an_id_and_unit(isolated_db, monkeypatch):
     monkeypatch.setattr(config, "unit_id", "unit-7")
     log_hits(3)
@@ -74,8 +72,6 @@ def test_old_database_rows_get_ids_and_can_be_sent(isolated_db, center):
     assert all(r["uid"] and r["unit_id"] == config.unit_id for r in saved)
     assert sync.sync_once(center)["synced"] == 2
 
-
-# sending
 
 def test_everything_queued_is_sent_and_marked(isolated_db, center):
     log_hits(5)
@@ -120,7 +116,6 @@ def test_batches_lead_with_the_newest_and_keep_room_for_the_oldest(isolated_db):
     assert [len(b) for b in batches] == [100, 100, 50]
     # 90 newest first, then the 10 oldest
     assert batches[0][:90] == list(range(249, 159, -1)) and batches[0][90:] == list(range(10))
-    # every detection went exactly once
     assert sorted(uid for batch in batches for uid in batch) == list(range(250))
 
 
@@ -226,8 +221,6 @@ def test_strange_replies_leave_the_queue_alone(isolated_db, reply):
     result = sync.sync_once(lambda detections: reply)
     assert result["pending"] == 2 and result["error"]
 
-
-# retry timing
 
 def test_waits_double_after_failures_and_reset_after_success(isolated_db, center):
     log_hits(1)
@@ -373,8 +366,6 @@ def test_one_shot_process_exits_nonzero_when_offline(isolated_db):
     assert "status sync failed" in result.stdout
 
 
-# command center
-
 def test_command_center_checks_each_detection(center):
     good = {"uid": "a" * 32, "unit_id": "unit-1", "timestamp": "2026-11-13T10:00:00+02:00",
             "latitude": -1.28, "longitude": 36.8, "confidence": 0.9, "thermal_peak": 200,
@@ -431,8 +422,6 @@ def test_unzip_stops_oversized_bodies():
     with pytest.raises(ValueError):
         unzip(gzip.compress(b"0" * (17 * 1024 * 1024)))
 
-
-# over real http
 
 def free_port():
     with socket.socket() as s:

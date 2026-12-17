@@ -22,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# put the project root on the path so src can be imported
+# so src can be imported
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -111,7 +111,6 @@ def main():
         rows, _, _, boxes, owners = stack(found, chosen["tune"])
         tune(model, tune_records, rows, owners, boxes)
 
-        # score the held out flights
         test_records = [records[i] for i in chosen["test"]]
         rows, _, _, boxes, owners = stack(found, chosen["test"])
         raw, fitted = apply(model, rows, boxes)

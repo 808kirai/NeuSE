@@ -31,7 +31,6 @@ def db(request, tmp_path):
         s.run("drop table if exists coverage")
         s.run("drop table if exists alerts")
     store.setup(mysql_url)
-    # running setup twice must be harmless
     store.setup(mysql_url)
     return mysql_url
 
@@ -51,7 +50,6 @@ def note(unit="unit-1", queued=0, lat=-1.28, lon=36.8):
 def test_each_detection_is_stored_once(db):
     accepted, rejected = store.save(db, [detection("a" * 32), detection("b" * 32)])
     assert accepted == ["a" * 32, "b" * 32] and rejected == {}
-    # resending is safe
     assert store.save(db, [detection("a" * 32)])[0] == ["a" * 32]
     assert store.count(db) == 2
 

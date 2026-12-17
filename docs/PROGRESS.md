@@ -318,3 +318,7 @@ The same review went through the code for leftovers:
 - `ruff.toml` sets the style rules, everything passes them, and CI now runs `ruff check` on every change
 
 372 tests pass, two fewer than before because the old names' tests went with them.
+
+2026-12-17 - Fewer comments
+
+Comments that only repeated the code, and section headers in the tests, were removed, and long ones were shortened. Those that say why something is done, give a safety reason or explain a number were kept. Comment lines in the Python files went from 876 to 594, and the four command center module docstrings now point to docs/SAFETY.md, docs/DEPLOY.md and the README for the details they used to repeat. A check that compared each file's code before and after, without its comments and docstrings, found no change, and 372 tests pass.

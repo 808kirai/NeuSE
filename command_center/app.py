@@ -1,28 +1,7 @@
 """
-command center that field units sync their detections to
-units post detections and short status notes, and coordinators watch a live map of units and detections
-
-who may do what
-    NEUSE_CC_TOKEN is the coordinator token, it can read everything and also send
-    NEUSE_CC_UNIT_TOKENS gives each unit its own token, like unit-1=abc,unit-2=def
-    a unit token can only send, and only under its own unit's name, so a lost unit cannot read where people are
-    with no tokens set the command center only answers the computer it runs on
-
-security, see docs/SAFETY.md
-    every page and reply carries headers that stop it being framed, sniffed or cached, and the map page
-    a content security policy that only runs its own scripts
-    a caller that gives wrong tokens again and again is turned away for a while
-    every api request is logged with who made it, without the token
-    NEUSE_CC_KEEP_DAYS removes sightings, searched ground and alerts older than that many days
-    behind a proxy such as caddy, set NEUSE_CC_TRUST_PROXY=1 so the caller's own address is used
-
-the database is an sqlite file by default
-set NEUSE_CC_DATABASE_URL=mysql://user:password@host:3306/database to use rds for mysql instead
-
-usage
-    python -m command_center.app
-    NEUSE_CC_TOKEN=some-secret NEUSE_CC_HOST=0.0.0.0 python -m command_center.app
-    see docs/DEPLOY.md to run it on huawei cloud
+command center that field units sync their detections to, with a live map for coordinators
+the coordinator token reads everything, a unit token only sends under its own name
+with no tokens set it only answers the computer it runs on, see docs/SAFETY.md and docs/DEPLOY.md
 """
 import hmac
 import json
@@ -45,7 +24,6 @@ from command_center import alerts, reports, store
 
 project_root = Path(__file__).resolve().parent.parent
 
-# most detections one request may carry
 max_batch = 500
 # most detections the map asks for at once
 max_recent = 2000
@@ -57,7 +35,6 @@ online_window = 60
 # an online unit whose detector handled a frame within this many seconds counts as detecting
 detecting_window = 30
 
-# map background, the public openstreetmap tiles unless another source is set
 default_tiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 default_tiles_credit = "© OpenStreetMap contributors"
 
@@ -73,7 +50,7 @@ log = logging.getLogger("neuse.command_center")
 
 
 class failures:
-    # counts refused tokens per caller address, so guessing tokens is slow
+    # slows token guessing
     def __init__(self, most=most_failures, window=failure_window, clock=time.monotonic):
         self.most, self.window, self.clock = most, window, clock
         self.seen = {}
@@ -105,13 +82,12 @@ class failures:
 
 
 def loggable(value, limit=200):
-    # text from a request made safe for one log line, so a crafted path cannot start a fake line
+    # one log line, so a crafted path cannot start a fake one
     text = str(value).replace("\r", "\\r").replace("\n", "\\n")
     return "".join(c if c.isprintable() else f"\\x{ord(c):02x}" for c in text)[:limit]
 
 
 def token_problem(name, token):
-    # why a token is too weak to open the command center to a network, or None when it will do
     if len(token) < min_token_length:
         return f"{name} is shorter than {min_token_length} characters"
     if "change-me" in token.lower():
@@ -138,7 +114,6 @@ def unzip(body):
 
 
 def parse_unit_tokens(text):
-    # reads unit-1=abc,unit-2=def into a dict of unit name to token
     tokens = {}
     for part in (text or "").split(","):
         if not part.strip():
@@ -152,8 +127,7 @@ def parse_unit_tokens(text):
 
 def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_settings=None, background_alerts=True,
                keep_days=None, trust_proxy=None, refused=None):
-    # builds the app, tests pass their own database, tokens and language model settings
-    # background_alerts False checks for alerts during the request, which tests use so results are ready at once
+    # tests check alerts during the request so results are ready at once
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = max_upload
     # behind caddy every request comes from the proxy, which passes on the caller's own address
@@ -161,17 +135,14 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
     if trust_proxy:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
     refused = refused or failures()
-    # days to keep sightings, searched ground and alerts, 0 or unset keeps them
     keep_days = keep_days if keep_days is not None else float(os.environ.get("NEUSE_CC_KEEP_DAYS") or 0)
     pruned = {"at": float("-inf")}
-    # an rds for mysql address in NEUSE_CC_DATABASE_URL, or an sqlite file
     db = db_path or os.environ.get("NEUSE_CC_DATABASE_URL") or os.environ.get("NEUSE_CC_DB",
                                                                           project_root / "command_center.db")
     if not store.is_mysql(db):
         db = Path(db)
     secret = token if token is not None else os.environ.get("NEUSE_CC_TOKEN")
     per_unit = unit_tokens if unit_tokens is not None else parse_unit_tokens(os.environ.get("NEUSE_CC_UNIT_TOKENS"))
-    # optional language model for situation reports, an openai style chat api such as huawei cloud's model service
     llm = llm if llm is not None else (os.environ.get("NEUSE_LLM_URL"), os.environ.get("NEUSE_LLM_KEY"),
                                        os.environ.get("NEUSE_LLM_MODEL"))
     # a setting left empty, as in the deployment's .env file, counts as not set
@@ -179,7 +150,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
     tiles_credit = os.environ.get("NEUSE_TILE_CREDIT") or (default_tiles_credit if tiles == default_tiles else "")
     tiles_from = tile_origin(tiles)
     store.setup(db)
-    # alerts for coordinators when an area gets several strong sightings, see command_center/alerts.py
     watch = alerts.watcher(db, alert_settings)
     if watch.problem:
         log.warning("%s, alerts are still shown on the map", watch.problem)
@@ -189,7 +159,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
         return caller
 
     def identify():
-        # returns True for the coordinator token, the unit's name for a unit token, or None when refused
         # detections show where people are, so nothing is given out without a reason to
         given = request.headers.get("Authorization", "").encode()
         if not secret and not per_unit:
@@ -217,7 +186,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
         return jsonify({"error": "missing or wrong token"}), 401
 
     def readers_only():
-        # the reply to give when the caller may not read, or None when it may
         caller = who()
         if caller is None:
             if per_unit and not secret:
@@ -254,9 +222,8 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
 
     @app.after_request
     def harden(response):
-        # headers that stop the page being framed by another site, files being read as another type,
-        # page addresses leaking to other sites, and replies holding where people are being cached
-        # other sites get only this server's own address, which openstreetmap's tile servers require
+        # no framing, type sniffing, address leaks or caching of where people are
+        # other sites get only this server's address, which openstreetmap's tiles require
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -279,7 +246,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
         return response
 
     def read_body():
-        # the request body as json, unzipped when the unit sent it compressed, or None when unreadable
         body = request.get_data()
         try:
             if request.headers.get("Content-Encoding") == "gzip":
@@ -291,7 +257,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
 
     @app.get("/")
     def index():
-        # the coordinator page, it asks for the token itself before loading any data
         return render_template("index.html", tiles=tiles, tiles_credit=tiles_credit, nonce=g.nonce)
 
     @app.get("/api/v1/health")
@@ -326,7 +291,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
 
     @app.post("/api/v1/status")
     def status():
-        # a unit saying it is alive, where it is and how much it still has to send
         caller = who()
         if caller is None:
             return refuse()
@@ -343,7 +307,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
 
     @app.post("/api/v1/coverage")
     def receive_coverage():
-        # ground squares a unit's camera has covered, so coordinators can see what has been searched
         caller = who()
         if caller is None:
             return refuse()
@@ -364,7 +327,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
 
     @app.get("/api/v1/coverage")
     def searched():
-        # covered squares for the map, hours sets how far back to look, at most a week
         denied = readers_only()
         if denied:
             return denied
@@ -379,7 +341,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
 
     @app.get("/api/v1/alerts")
     def recent_alerts():
-        # alerts for the map, hours sets how far back to look, at most a week
         denied = readers_only()
         if denied:
             return denied
@@ -406,7 +367,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
 
     @app.get("/api/v1/detections")
     def detections():
-        # detections for the map, after takes the seq of the last one already seen
         denied = readers_only()
         if denied:
             return denied
@@ -422,7 +382,6 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
 
     @app.get("/api/v1/report")
     def situation_report():
-        # a plain language summary of the last few minutes, with the facts it was written from
         denied = readers_only()
         if denied:
             return denied
