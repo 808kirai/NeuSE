@@ -1,6 +1,8 @@
-# python runtime cache
+# python runtime and tool caches
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
 
 # local database files and their write ahead logs
 *.db

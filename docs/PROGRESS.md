@@ -297,3 +297,11 @@ Eleven update requests from GitHub were open. Several were the same update twice
 - GitHub now reads both folders from one entry and sends each week's updates as one request, and the Docker image only takes Python 3.12 patch releases, since the project is tested on 3.12
 
 374 tests pass.
+
+2026-12-17 - Settings file for the field unit, and tidier ignores
+
+A review of the repository against a cleanup checklist found nothing secret or generated in git, with gitleaks over every commit finding only the dummy CI token and a README example. Three small gaps were closed:
+
+- `.env.example` in the project folder lists the field unit's and dashboard's settings with their defaults and how to load them in bash or PowerShell, since only the command center had one. Both ways of loading it were checked
+- `deploy/.env.example` gains the optional `NEUSE_SMN_ENDPOINT`, and the README now lists the two settings for the MySQL tests
+- `.gitignore` names the pytest and ruff caches instead of relying on the files those tools leave inside them
