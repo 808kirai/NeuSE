@@ -12,12 +12,8 @@ metres_per_degree = 111320
 
 
 def ground_offset(box, frame_size, altitude, tilt, fov):
-    # how far ahead and to the right of the unit the centre of a box is on the ground, in metres
-    # box is x, y, width and height in pixels and frame_size is the frame's width and height
-    # altitude is the camera's height above the ground in metres
-    # tilt is how far the camera points below level in degrees, 90 is straight down
-    # fov is how wide the camera sees across and down the frame in degrees
-    # returns None when the box is at or above the horizon, so it never reaches the ground
+    # metres ahead and right of the unit to a box's centre on the ground, None at or above the horizon
+    # altitude in metres, tilt in degrees below level with 90 straight down, fov in degrees across and down
     width, height = frame_size
     across, down = fov
     focal_x = (width / 2) / math.tan(math.radians(across) / 2)
@@ -40,10 +36,8 @@ def ground_offset(box, frame_size, altitude, tilt, fov):
 
 
 def ground_position(position, pose, box, frame_size, fov, max_range):
-    # latitude and longitude of the ground under a box, or None when it cannot be worked out
-    # position is the unit's latitude and longitude
-    # pose holds altitude in metres above the ground, heading in degrees clockwise from north
-    # and tilt in degrees below level, where 90 is straight down
+    # latitude and longitude under a box, or None
+    # pose is altitude in metres, heading in degrees from north and tilt in degrees below level
     try:
         altitude, heading, tilt = float(pose["altitude"]), float(pose["heading"]), float(pose["tilt"])
     except (KeyError, TypeError, ValueError):
@@ -85,7 +79,6 @@ def footprint(position, pose, frame_size, fov, max_range):
 
 
 def cell_of(lat, lon):
-    # the coverage square a point falls in, as whole numbers
     return math.floor(lat / cell_degrees), math.floor(lon / cell_degrees)
 
 
@@ -97,7 +90,7 @@ def cell_area(row):
 
 
 def inside(point, polygon):
-    # true when a point is inside a polygon, by counting edge crossings
+    # point in polygon by counting edge crossings
     lat, lon = point
     hit = False
     for (lat1, lon1), (lat2, lon2) in zip(polygon, polygon[1:] + polygon[:1]):
@@ -109,7 +102,6 @@ def inside(point, polygon):
 
 
 def cells_in(polygon, most=20000):
-    # every coverage square whose centre lies inside the footprint
     # most stops a wildly large footprint from filling the memory
     lats = [p[0] for p in polygon]
     lons = [p[1] for p in polygon]

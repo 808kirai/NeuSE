@@ -6,7 +6,6 @@ import time
 import numpy as np
 import pytest
 
-# add the project root to the python path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from src.pipeline import thermal_pipeline
@@ -18,7 +17,6 @@ def pipeline():
     return thermal_pipeline()
 
 
-# check valid inputs
 def test_valid_frame_processing(pipeline):
     """check normal frame processing"""
     valid_rgb = np.ones((480, 640, 3), dtype=np.uint8) * 128
@@ -28,7 +26,6 @@ def test_valid_frame_processing(pipeline):
     assert isinstance(results, list), "Pipeline did not return a list for valid inputs"
 
 
-# check unusual and invalid inputs
 @pytest.mark.parametrize("bad_input", [
     None,                                       # missing frame
     np.zeros((480, 640, 3), dtype=np.uint8),    # black frame
@@ -41,7 +38,6 @@ def test_pipeline_resilience(pipeline, bad_input):
     assert isinstance(results, list), "Expected list response for adversarial input"
 
 
-# check processing latency
 # speed depends on the computer, so this only runs when asked for with NEUSE_TIMING_TESTS=1
 @pytest.mark.skipif(not os.environ.get("NEUSE_TIMING_TESTS"), reason="timing checks run with NEUSE_TIMING_TESTS=1")
 def test_latency_performance(pipeline):
@@ -50,7 +46,6 @@ def test_latency_performance(pipeline):
     rgb = np.random.randint(0, 255, (480, 640, 3), dtype=np.uint8)
     thermal = np.random.randint(0, 255, (480, 640, 3), dtype=np.uint8)
 
-    # warm up the pipeline before measuring
     pipeline.process_frames(rgb, thermal)
 
     # time many runs and use the median so one slow run from background work does not fail the test
@@ -63,5 +58,5 @@ def test_latency_performance(pipeline):
 
     latency_ms = statistics.median(timings)
 
-    # adjusted threshold for local CPU testing environment
+    # generous, laptop cpus vary
     assert latency_ms < 150.0, f"Latency warning! Execution took {latency_ms:.2f}ms"

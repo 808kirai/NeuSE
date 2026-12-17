@@ -11,7 +11,6 @@
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body { height: 100%; }
 
-        /* one light theme, easy to read in daylight and on a projector */
         :root {
             color-scheme: light;
             --space-1: 4px;
@@ -43,7 +42,7 @@
             min-height: 620px;
             background: var(--bg);
             color: var(--text);
-            /* the variable segoe ui of windows 11 has a true medium weight, plain segoe ui jumps from regular to semibold */
+            /* variable segoe ui has a true medium weight */
             font-family: "Segoe UI Variable Text", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
             font-weight: 500;
             display: flex;
@@ -111,7 +110,6 @@
             background: var(--surface);
         }
 
-        /* waiting sightings and alerts need a look, refused sightings need fixing */
         .overview-card[data-state="warn"] .overview-value { color: var(--review); }
         .overview-card[data-state="bad"] .overview-value { color: var(--error); }
 
@@ -181,7 +179,6 @@
         .alert-key { width: 12px; height: 12px; flex: none; border: 2px dashed var(--review); border-radius: 50%; }
         .sighting-marker { border: 0; background: transparent; }
 
-        /* arrows that move the map, under the zoom buttons, with a button in the middle to see everything */
         .pan-control {
             display: grid;
             grid-template-columns: repeat(3, 30px);
@@ -426,7 +423,6 @@
     </div>
 
     <script nonce="{{ nonce }}">
-        // map background, set on the server
         const tiles = {{ tiles|tojson }};
         const tilesCredit = {{ tiles_credit|tojson }};
         // running number of the last detection received, so each refresh only asks for newer arrivals
@@ -452,8 +448,7 @@
         let map = null;
         if (window.L) {
             // drawn on a canvas, so thousands of searched squares stay quick
-            // the wheel is handled below like a touchpad, so leaflet's own wheel zoom is off
-            // zoomSnap lets a pinch zoom in small steps instead of jumping a whole level
+            // own wheel handling below, zoomSnap lets a pinch zoom in small steps
             map = L.map('map', { zoomControl: true, preferCanvas: true, scrollWheelZoom: false, zoomSnap: 0.25 }).setView([0, 20], 3);
             const background = L.tileLayer(tiles, { maxZoom: 19, attribution: plain(tilesCredit) }).addTo(map);
             background.once('tileerror', () =>
@@ -462,7 +457,7 @@
             mapNote('The map could not load. Units and sightings are listed on the right.');
         }
 
-        // arrows that move the map a third of its size, for anyone not dragging it with a mouse
+        // arrow buttons for anyone not dragging with a mouse
         if (map) {
             // icons are built as elements, the page never sets html from strings
             const glyph = (d) => {
@@ -508,9 +503,7 @@
             new Pan().addTo(map);
         }
 
-        // touchpad style scrolling, the way a page scrolls
-        // two fingers move the map in any direction, a pinch zooms around the pointer,
-        // a mouse wheel moves the map up and down, and ctrl with the wheel zooms
+        // touchpad style, two fingers move the map, pinch or ctrl with the wheel zooms
         if (map) {
             let pinch = 0;
             map.getContainer().addEventListener('wheel', (event) => {
@@ -531,7 +524,6 @@
         }
 
         function showEverything() {
-            // zooms out to every unit and sighting on the map
             if (!map) return;
             const points = [...unitMarkers.values(), ...hitMarkers.values()].map(m => m.getLatLng());
             if (points.length) map.fitBounds(L.latLngBounds(points).pad(0.3), { maxZoom: 17 });
@@ -640,7 +632,6 @@
                 list.append(card);
                 if (!map) continue;
 
-                // one marker per unit, moved as the unit reports new positions
                 let marker = unitMarkers.get(unit.unit_id);
                 if (!marker) {
                     marker = L.circleMarker([unit.latitude, unit.longitude], { radius: 9, weight: 3, fillOpacity: 0.25 }).addTo(map);
@@ -653,7 +644,6 @@
         }
 
         function placed(hit) {
-            // a sighting is either worked out on the ground or only known to be near the unit
             return hit.position_source === 'projected' ? 'Ground position estimated from the camera' : 'Placed at the unit, the person may be nearby';
         }
 
@@ -720,7 +710,6 @@
             const size = data.cell_degrees;
             for (const cell of data.cells) {
                 const minutes = (Date.now() - new Date(cell.last_seen).getTime()) / 60000;
-                // more recent search, stronger shade
                 const shade = minutes < 5 ? 0.35 : minutes < 60 ? 0.25 : 0.12;
                 L.rectangle([[cell.cell_row * size, cell.cell_col * size], [(cell.cell_row + 1) * size, (cell.cell_col + 1) * size]],
                             { stroke: false, fillColor: colour, fillOpacity: shade, interactive: false }).addTo(searchedLayer);
@@ -733,7 +722,6 @@
             if (event.target.checked) searchedLayer.addTo(map); else map.removeLayer(searchedLayer);
         });
 
-        // alerts, raised on the server when an area gets several strong sightings, see command_center/alerts.py
         const alertMarkers = new Map();
 
         function textNote(data) {
@@ -779,7 +767,6 @@
                     ring.bindTooltip(plain('Alert, ' + alert.sightings + ' strong sightings'));
                     alertMarkers.set(alert.id, ring);
                 }
-                // colours age as time passes, the same as sightings
                 ring.setStyle({ color: getComputedStyle(document.documentElement).getPropertyValue('--review').trim() });
             }
             document.getElementById('alerts-note').textContent = textNote(data);

@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# put the project root on the path so src can be imported
+# so src can be imported
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.hit_uav import load_split
@@ -95,7 +95,6 @@ def fit_box_weights(z, targets, labels, strength=10.0):
 
 
 def fit(rows, labels, targets, epochs=30):
-    # learns the network and the box fitting from one set of candidates
     mean, std = rows.mean(0), rows.std(0) + 1e-6
     z = (rows - mean) / std
     w1, b1, w2, b2 = train_network(z, labels, epochs=epochs)
@@ -182,8 +181,7 @@ def pick_threshold(records, scores, fitted, owners):
 
 
 def tune(model, records, rows, owners, boxes):
-    # uses held out images to calibrate the scores and pick the reporting threshold
-    # returns the validation f1 with the settings added to the model
+    # calibrates and picks the threshold on held out images, returns the validation f1
     raw, fitted = apply(model, rows, boxes)
     scale, shift = calibrate(records, raw, fitted, owners)
     f1, threshold = pick_threshold(records, to_chance(raw, scale, shift), fitted, owners)
@@ -193,7 +191,6 @@ def tune(model, records, rows, owners, boxes):
 
 
 def train(dataset, out, epochs=30):
-    # trains, calibrates, picks the threshold and saves the weights, returns the validation f1 and threshold
     start = time.time()
     train_rows, train_labels, train_targets, _, _ = collect(load_split(dataset, "train"))
     val_records = load_split(dataset, "val")

@@ -1,10 +1,6 @@
 """
-storage for the command center
-works with a local sqlite file, or a mysql database such as huawei cloud rds for mysql
-
-every function takes db, which is either a path to an sqlite file
-or an address like mysql://user:password@host:3306/database
-characters such as @ or : in the password must be written with % codes, for example @ as %40
+storage for the command center, an sqlite file or mysql such as huawei cloud rds
+db is a file path or mysql://user:password@host:3306/database, with @ in the password as %40 and : as %3A
 """
 import json
 import math
@@ -38,7 +34,7 @@ schema = """
     )
 """
 
-# the latest status note from each unit
+# the latest status note per unit
 # detector_idle_s is how long the unit's detector had been quiet when the note was sent
 units_schema = """
     create table if not exists units (
@@ -93,7 +89,7 @@ mysql_units_schema = """
     ) engine=innodb default charset=utf8mb4
 """
 
-# ground squares each unit's camera has covered, about 22 m across, see src/geo.py on the unit
+# ground squares about 22 m across, see src/geo.py
 coverage_schema = """
     create table if not exists coverage (
         unit_id text not null,
@@ -115,7 +111,7 @@ mysql_coverage_schema = """
     ) engine=innodb default charset=utf8mb4
 """
 
-# alerts raised for coordinators, kept whether or not a text was sent, see command_center/alerts.py
+# kept whether or not a text was sent
 alerts_schema = """
     create table if not exists alerts (
         id integer primary key autoincrement,
@@ -151,7 +147,6 @@ mysql_alerts_schema = """
 
 # size of a coverage square in degrees, the same as src/geo.py on the unit
 cell_degrees = 0.0002
-# most squares one request may carry
 max_cells = 5000
 
 # columns added to the units table later, so older sqlite databases get them on startup
@@ -163,7 +158,6 @@ position_sources = ("unit", "projected")
 
 # unit clocks within this many seconds of the command center's are taken as right
 clock_tolerance = 5.0
-# largest whole number accepted for counts and sizes
 max_whole = 10 ** 12
 
 
@@ -172,12 +166,10 @@ def is_mysql(db):
 
 
 def connect(path):
-    # a plain connection to an sqlite file
     return sqlite3.connect(path, timeout=10)
 
 
 def mysql_settings(address):
-    # reads mysql://user:password@host:port/database into connection settings
     parts = urllib.parse.urlsplit(address)
     database = parts.path.lstrip("/")
     if not parts.hostname or not parts.username or not database:
@@ -238,7 +230,6 @@ class session:
 
 
 def setup(db):
-    # creates the tables, and upgrades an older sqlite database
     if is_mysql(db):
         with session(db) as s:
             s.run(mysql_schema)
@@ -313,12 +304,10 @@ def number(value, low=-math.inf, high=math.inf):
 
 
 def whole(value):
-    # true for a count that fits in the database
     return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= max_whole
 
 
 def parse_time(text):
-    # an iso time with a utc offset as a moment in utc, or None when it is not one
     try:
         moment = datetime.fromisoformat(text)
         if moment.tzinfo is None:
@@ -330,7 +319,6 @@ def parse_time(text):
 
 
 def problem(d):
-    # returns why a detection cannot be stored, or None when it is fine
     if not isinstance(d, dict):
         return "not an object"
     if not isinstance(d.get("uid"), str) or not uid_pattern.match(d["uid"]):
@@ -357,11 +345,8 @@ def problem(d):
 
 
 def save(db, detections, sent_at=None, only_unit=None, now=None):
-    # stores each detection once and returns the ids taken and the ids refused with the reason
-    # an id already stored counts as taken, so a unit that never heard back can safely send it again
-    # sent_at is the unit's clock when it sent the batch, as a moment in utc
-    # the gap between it and this computer's clock corrects the times from a unit whose clock is wrong
-    # only_unit limits the batch to one unit's name, for a token that belongs to that unit
+    # a stored id counts as taken so resending is safe, sent_at corrects a wrong unit clock
+    # only_unit is set for a unit token
     now = now or datetime.now(timezone.utc)
     received = now.isoformat(timespec="seconds")
     offset = (now - sent_at).total_seconds() if sent_at is not None else None
@@ -403,7 +388,6 @@ def save(db, detections, sent_at=None, only_unit=None, now=None):
 
 
 def status_problem(note):
-    # returns why a status note cannot be stored, or None when it is fine
     if not isinstance(note, dict):
         return "status must be an object"
     if not isinstance(note.get("unit_id"), str) or not unit_pattern.match(note["unit_id"]):
@@ -439,7 +423,6 @@ def save_status(db, note):
 
 
 def units(db):
-    # one summary per field unit, from its detections and its latest status note
     with session(db) as s:
         found = {row["unit_id"]: row for row in s.rows("""
             select unit_id, count(*) as detections, max(timestamp_utc) as last_detection,
@@ -456,7 +439,6 @@ def units(db):
                 "unit_id": unit_id,
                 "detections": int(seen.get("detections", 0)),
                 "last_detection": seen.get("last_detection"),
-                # the last time anything arrived from the unit
                 "last_contact": max(t for t in (seen.get("last_received"), note.get("last_status_at")) if t),
                 "last_status": note.get("last_status_at"),
                 "queued": note.get("queued"),
@@ -475,7 +457,6 @@ def units(db):
                 """, (unit_id,))
                 summary["latitude"], summary["longitude"] = latest["latitude"], latest["longitude"]
             summaries.append(summary)
-    # most recently heard from first
     return sorted(summaries, key=lambda u: u["last_contact"], reverse=True)
 
 
@@ -506,10 +487,7 @@ def unit_state(unit, now, online_window, detecting_window):
 
 
 def recent(db, after=None, limit=1000):
-    # detections in the order they arrived, each with its running number seq
-    # with after, only those that arrived later, oldest first, so a page can follow along without missing any
-    # without after, the latest ones, so a page that just opened starts with the current picture
-    # units send their backlog newest first, so arrival order is used here rather than detection time
+    # by arrival, since units send backlogs newest first, after gives newer ones oldest first, else the latest
     fields = """seq, uid, unit_id, timestamp, timestamp_utc, latitude, longitude, confidence,
                 thermal_peak, bbox, detector, received_at, clock_offset_s, position_source"""
     with session(db) as s:
@@ -523,7 +501,6 @@ def recent(db, after=None, limit=1000):
 
 
 def sightings_between(db, start, end):
-    # every detection seen from start to end, both iso times in utc, for situation reports
     with session(db) as s:
         return s.rows("""
             select unit_id, timestamp_utc, latitude, longitude, confidence, position_source
@@ -532,7 +509,6 @@ def sightings_between(db, start, end):
 
 
 def sightings_arrived(db, since, seen_after):
-    # detections that reached the command center since a time and were seen after another, for alerts
     # a unit that was out of range sends its backlog late, and those sightings still need an alert
     with session(db) as s:
         return s.rows("""
@@ -542,7 +518,6 @@ def sightings_arrived(db, since, seen_after):
 
 
 def coverage_problem(payload):
-    # returns why a batch of covered squares cannot be stored, or None when it is fine
     if not isinstance(payload, dict):
         return "coverage must be an object"
     if not isinstance(payload.get("unit_id"), str) or not unit_pattern.match(payload["unit_id"]):
@@ -578,7 +553,7 @@ def corrected(moment, sent_at, now):
 
 def save_coverage(db, unit_id, cells, sent_at=None, now=None):
     # keeps the latest time each unit covered each square, an older report never replaces a newer one
-    # sent_at is the unit's clock when it sent them, used to correct a unit whose clock is wrong
+    # sent_at corrects a wrong unit clock
     now = now or datetime.now(timezone.utc)
     rows = [(unit_id, row, col, corrected(parse_time(seen), sent_at, now).isoformat(timespec="seconds"))
             for row, col, seen in cells]
@@ -597,7 +572,6 @@ def save_coverage(db, unit_id, cells, sent_at=None, now=None):
 
 
 def coverage(db, since=None):
-    # covered squares across all units, each with the latest time any unit covered it and how many units did
     with session(db) as s:
         return s.rows("""
             select cell_row, cell_col, max(last_seen) as last_seen, count(*) as units
@@ -618,7 +592,6 @@ def save_alert(db, alert):
 
 
 def alerts(db, since=None, limit=200):
-    # alerts raised since a time, newest first
     with session(db) as s:
         rows = s.rows("""
             select id, created_at, latitude, longitude, sightings, units, highest_confidence, text, sent_via,
@@ -632,7 +605,6 @@ def alerts(db, since=None, limit=200):
 
 
 def prune(db, before):
-    # removes sightings, searched squares and alerts older than a time, returns how many rows went
     # sightings show where people were, so they are not kept longer than a search needs them
     removed = 0
     with session(db) as s:

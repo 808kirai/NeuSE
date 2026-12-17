@@ -6,8 +6,6 @@ used for the classical baseline now and for the trained model later, so both are
 
 
 def iou(a, b):
-    # overlap of two boxes divided by the area they cover together
-    # 1 means the same box, 0 means no overlap
     ax, ay, aw, ah = a
     bx, by, bw, bh = b
     ix = max(0, min(ax + aw, bx + bw) - max(ax, bx))
@@ -18,19 +16,14 @@ def iou(a, b):
 
 
 def center_inside(det, box):
-    # true when the centre of det lands inside box
     cx = det[0] + det[2] / 2
     cy = det[1] + det[3] / 2
     return box[0] <= cx <= box[0] + box[2] and box[1] <= cy <= box[1] + box[3]
 
 
 def match_image(detections, people, ignore=(), others=(), rule="iou", iou_threshold=0.5):
-    # counts hits and misses for one image
-    # detections are the detector's boxes and people are the labelled person boxes
-    # ignore holds dont care regions, hits there are neither right nor wrong
-    # others holds labelled boxes that are not people, like cars, so false hits on them can be counted
-    # rule "iou" needs the boxes to overlap by iou_threshold, the usual detection standard
-    # rule "center" only needs the hit's centre inside a person box, a looser check for blob detectors
+    # hits in ignore regions count neither way, others are labelled non-people so false hits on them are counted
+    # rule iou needs iou_threshold overlap, rule center only the hit's centre inside, looser for blob detectors
 
     # every detection and person pair that could count as a match
     pairs = []
@@ -64,7 +57,6 @@ def match_image(detections, people, ignore=(), others=(), rule="iou", iou_thresh
 
 
 def add_counts(total, counts):
-    # adds one image's counts into a running total
     for key, value in counts.items():
         total[key] = total.get(key, 0) + value
     return total
@@ -103,7 +95,6 @@ def average_precision(images, iou_threshold=0.5):
         else:
             hits.append(False)
 
-    # precision and recall after each detection in score order
     precisions, recalls = [], []
     found = 0
     for n, hit in enumerate(hits, start=1):
@@ -127,8 +118,6 @@ def average_precision(images, iou_threshold=0.5):
 
 
 def summarize(total):
-    # precision is the share of hits that were people
-    # recall is the share of people that were found
     tp, fp, fn = total.get("tp", 0), total.get("fp", 0), total.get("fn", 0)
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0

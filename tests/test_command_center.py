@@ -43,8 +43,6 @@ def client(tmp_path):
     return create_app(tmp_path / "center.db", token="").test_client()
 
 
-# status notes
-
 def test_status_note_shows_a_unit_before_any_detections(client):
     assert client.post("/api/v1/status", json=note("unit-9", queued=12)).status_code == 200
     unit = client.get("/api/v1/units").get_json()["units"][0]
@@ -102,9 +100,7 @@ def test_a_unit_that_syncs_but_no_longer_detects_is_not_shown_as_searching(clien
 
 
 def test_a_unit_whose_link_drops_is_not_called_not_searching(client, tmp_path):
-    # both were last heard 45 s ago, so both still count as online for a few more seconds
-    # unit-1's last note said its detector was busy, silence since then says nothing about the detector
-    # unit-2's last note already said its detector had been quiet for 2 minutes
+    # both heard 45 s ago so still online, unit-1's detector was busy then, unit-2's had been quiet 2 min
     client.post("/api/v1/status", json={**note("unit-1"), "detector_idle_s": 1.0})
     client.post("/api/v1/status", json={**note("unit-2"), "detector_idle_s": 120.0})
     with store.connect(tmp_path / "center.db") as conn:
@@ -143,8 +139,6 @@ def test_unit_status_note_says_how_long_the_detector_has_been_quiet(isolated_db)
     current = sync.status_note()
     assert 295 <= current["detector_idle_s"] <= 310 and current["refused"] == 0
 
-
-# who may do what
 
 def far_away(app):
     # a client that looks like it comes from another computer
@@ -194,8 +188,6 @@ def test_unit_tokens_setting_is_checked():
             parse_unit_tokens(bad)
 
 
-# inputs that used to make the server fail
-
 def test_strange_numbers_and_times_are_refused_not_crashed_on(client):
     cases = {
         "c" * 32: {"latitude": int("9" * 400)},
@@ -221,11 +213,8 @@ def test_strange_requests_get_a_plain_refusal(client):
     assert client.get(f"/api/v1/detections?after={10 ** 30}").status_code == 400
 
 
-# unit clocks
-
 def test_times_from_a_unit_with_a_wrong_clock_are_corrected(tmp_path):
-    # field computers often have no battery clock, so a unit can think it is hours ahead or years behind
-    # each batch carries the unit's own clock reading, and the gap to this computer's clock is taken off
+    # field computers often lack a battery clock, the gap to this computer's clock is taken off
     now = datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)
     for label, wrong_by in (("fast", timedelta(hours=2)), ("slow", timedelta(days=-2200)), ("right", timedelta(0))):
         db = tmp_path / f"{label}.db"
@@ -279,8 +268,6 @@ def test_a_database_from_the_first_version_is_moved_over(tmp_path):
     assert client.get("/api/v1/detections?after=3").get_json()["detections"][0]["uid"] == "d" * 32
     assert client.get("/api/v1/units").get_json()["units"][0]["unit_id"] == "unit-1"
 
-
-# detections for the map
 
 def test_map_follows_arrival_order_so_late_backlog_is_not_missed(client):
     # a new detection arrives first, then an older one from a backlog
@@ -346,8 +333,6 @@ def test_map_background_can_be_set(tmp_path, monkeypatch):
     assert page_tiles(page) == ("tiles.example.org", "")
 
 
-# unit side
-
 def test_status_row_tracks_position_and_frames(isolated_db, monkeypatch):
     monkeypatch.setattr(config, "status_every", 0.0)
     pipe = thermal_pipeline()
@@ -382,8 +367,6 @@ def test_sync_loop_sends_status_notes(isolated_db, tmp_path):
              send_status=lambda n: test_client.post("/api/v1/status", json=n).get_json())
     assert test_client.get("/api/v1/units").get_json()["units"][0]["unit_id"] == config.unit_id
 
-
-# demo
 
 def test_sightings_are_placed_on_the_ground_when_the_unit_gives_its_pose(isolated_db, tmp_path):
     frame = np.zeros((480, 640), np.uint8)

@@ -32,13 +32,10 @@ from src.logger import connect, data_logger, now, prune, read_status
 
 log = logging.getLogger(__name__)
 
-# fields sent for each detection
 columns = ("uid", "unit_id", "timestamp", "latitude", "longitude", "confidence",
            "thermal_peak", "bbox", "detector", "latency_ms", "position_source")
 
-# rows that can be sent, not yet confirmed and not refused
 waiting = "synced_at is null and sync_error is null"
-# rows the command center refused, held until someone retries them
 refused = "synced_at is null and sync_error is not null"
 
 # a tenth of every batch goes to the oldest waiting detections
@@ -56,8 +53,7 @@ class send_error(Exception):
 
 
 def pending(limit):
-    # the detections to send next, the newest first and a few of the oldest
-    # every batch carries the current picture, and old sightings still get out while new ones keep coming
+    # newest first plus a few of the oldest, so old sightings still get out while new ones keep coming
     reserve = max(1, int(limit * oldest_share)) if limit > 1 else 0
     fields = ", ".join(("id", *columns))
     with closing(connect()) as conn:
@@ -89,31 +85,26 @@ def pending(limit):
 
 
 def pending_count():
-    # detections still waiting to be sent
     with closing(connect()) as conn:
         return conn.execute(f"select count(*) from detections where {waiting}").fetchone()[0]
 
 
 def refused_count():
-    # detections the command center refused, they need someone to look at them
     with closing(connect()) as conn:
         return conn.execute(f"select count(*) from detections where {refused}").fetchone()[0]
 
 
 def refused_reasons():
-    # each reason the command center gave and how many detections it applies to
     with closing(connect()) as conn:
         return conn.execute(f"select sync_error, count(*) from detections where {refused} group by sync_error").fetchall()
 
 
 def retry_refused():
-    # puts refused detections back in the queue, for after the cause has been fixed
     with closing(connect()) as conn, conn:
         return conn.execute(f"update detections set sync_error = null where {refused}").rowcount
 
 
 def mark(accepted, rejected):
-    # accepted detections are done
     # refused ones keep their reason and stay unconfirmed, so they are counted and can be retried
     # they are left out of the queue so one bad row cannot block the rest
     when = now()
@@ -159,22 +150,18 @@ def poster(url, path, token=None, timeout=15, insecure=None):
 
 
 def http_sender(url, token=None, timeout=15, insecure=None):
-    # returns a function that posts one batch of detections
-    # sent_at is this unit's clock at the moment of sending
-    # the command center compares it with its own clock and corrects detection times from a unit whose clock is wrong
+    # sent_at lets the command center correct times from a unit whose clock is wrong
     post = poster(url, "/api/v1/detections", token, timeout, insecure)
     return lambda detections: post({"sent_at": now(), "detections": detections})
 
 
 def http_coverage_sender(url, token=None, timeout=15, insecure=None):
-    # returns a function that posts ground squares the unit has covered
-    # sent_at lets the command center correct the times from a unit whose clock is wrong, as for detections
+    # sent_at as for detections
     post = poster(url, "/api/v1/coverage", token, timeout, insecure)
     return lambda cells: post({"unit_id": config.unit_id, "sent_at": now(), "cells": cells})
 
 
 def pending_coverage(limit=2000):
-    # covered ground squares the command center does not have yet, newest first
     with closing(connect()) as conn:
         return [list(row) for row in conn.execute("""
             select cell_row, cell_col, last_seen from coverage where synced = 0
@@ -203,14 +190,12 @@ def sync_coverage(send_coverage, batch=2000):
 
 
 def http_status_sender(url, token=None, timeout=15, insecure=None):
-    # returns a function that posts the unit's status note
     return poster(url, "/api/v1/status", token, timeout, insecure)
 
 
 def status_note():
-    # what the command center hears from a unit even when it has nothing new
-    # where the unit is, what it runs, how many detections are waiting or refused
-    # and how long ago the detector last handled a frame, so a unit that syncs but no longer detects shows up
+    # sent even with nothing new, includes when the detector last handled a frame
+    # so a unit that syncs but no longer detects shows up
     status = read_status() or {}
     idle = None
     if status.get("updated_at"):
@@ -229,7 +214,6 @@ def status_note():
 
 
 def sync_once(send, batch=None):
-    # sends queued detections a batch at a time until the queue is empty or the link fails
     # returns how many were confirmed, how many were refused this time, how many still wait and any error
     batch = batch or config.sync_batch
     synced = turned_away = 0
@@ -267,18 +251,13 @@ def sync_once(send, batch=None):
 
 
 def retry_wait(failures, interval, max_wait, jitter):
-    # seconds to wait after this many failures in a row
     # doubles up to max_wait, the random part spreads retries so many units do not all try at once
     return min(max_wait, interval * 2 ** min(failures, max_doublings)) * (0.5 + jitter / 2)
 
 
 def run(send, interval=None, max_wait=None, stop=lambda: False, sleep=time.sleep, jitter=random.random,
         send_status=None, send_coverage=None):
-    # keeps syncing until stop() is true
-    # send_status, when given, also posts the unit's status note each round
-    # send_coverage, when given, also posts the ground squares the camera has covered
-    # any failed channel backs off, even when there are no detections waiting
-    # the wait goes back to interval once all channels work again
+    # keeps syncing until stop() is true, any failing channel backs off until all work again
     interval = interval or config.sync_interval
     max_wait = max_wait or config.sync_max_wait
     failures = 0
@@ -328,7 +307,6 @@ def main():
         parser.error("no command center address, use --url or set NEUSE_SYNC_URL")
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    # make sure the table exists before the first read
     data_logger()
     try:
         send = http_sender(args.url, args.token)

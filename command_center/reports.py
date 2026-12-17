@@ -1,12 +1,6 @@
 """
-situation reports for rescue coordinators
-the facts come straight from the database, then a template or a language model writes them up in plain words
-
-a sighting is one detection in one frame, so the same person seen in ten frames is ten sightings
-reports count sightings and areas, never people, so they do not overstate how many were found
-
-the language model is optional and reached through an openai style chat api, such as huawei cloud's model service
-set NEUSE_LLM_URL, NEUSE_LLM_KEY and NEUSE_LLM_MODEL to use one, the template is used whenever it cannot be reached
+situation reports for coordinators, from database facts, written by a template or an optional language model
+a sighting is one detection in one frame, so reports count sightings and areas, never people
 """
 import json
 import math
@@ -20,9 +14,7 @@ from command_center import store
 
 # sightings closer than this in metres count as the same area
 area_radius = 100.0
-# areas listed in a report, the rest are counted
 max_areas = 8
-# areas handed to a language model
 model_areas = 20
 metres_per_degree = 111320
 
@@ -36,7 +28,6 @@ def distance(a, b):
 
 
 def group_areas(sightings, radius=area_radius):
-    # puts each sighting into the first area whose centre is within radius, or starts a new area
     # newest sightings go first so each area is centred on where people were seen most recently
     areas = []
     for s in sorted(sightings, key=lambda s: s["timestamp_utc"], reverse=True):
@@ -46,14 +37,12 @@ def group_areas(sightings, radius=area_radius):
             area = {"centre": point, "points": []}
             areas.append(area)
         area["points"].append(s)
-        # move the centre to the average of its sightings
         area["centre"] = (sum(p["latitude"] for p in area["points"]) / len(area["points"]),
                           sum(p["longitude"] for p in area["points"]) / len(area["points"]))
     return areas
 
 
 def count(number, word):
-    # "1 sighting" and "2 sightings"
     return f"{number} {word}" if number == 1 else f"{number} {word}s"
 
 
@@ -112,16 +101,13 @@ def gather(db, minutes=30, now=None, online_window=60, detecting_window=30):
             "nearest_unit_metres": round(distance(area["centre"], (nearest["latitude"], nearest["longitude"])))
             if nearest else None,
         })
-    # most recent first, then the busiest
     areas.sort(key=lambda a: (a["minutes_since_latest"], -a["sightings"]))
 
     return {
         "generated_at": now.isoformat(timespec="seconds"),
         "window_minutes": minutes,
         "sightings": len(sightings),
-        # ground the units' cameras covered in the window, worked out from their height, heading and tilt
         "searched_km2": round(searched_m2 / 1e6, 3),
-        # alerts raised in the window and how many went out as texts, see command_center/alerts.py
         "alerts": len(raised),
         "alert_texts_sent": sum(1 for a in raised if a["delivered"]),
         # sightings placed at the unit itself because it gave no height, heading and camera tilt
@@ -212,8 +198,7 @@ head_count_pattern = re.compile(r"\b\d[\d,]*\s+(?:people|persons|survivors|victi
 
 
 def known_numbers(value, found=None):
-    # every number the facts hold, including those inside names and times, how long each list is,
-    # and how many entries of a list are true or not for each yes or no field, such as units online
+    # every number the facts support, including list sizes and yes or no counts such as units online
     found = set() if found is None else found
     if isinstance(value, bool) or value is None:
         return found
@@ -251,8 +236,7 @@ def unsupported(text, facts):
 
 
 def model_problem(text, facts):
-    # why a model's report cannot be shown, or None when it can
-    # the model is told the rules, these checks make sure it kept them
+    # the model is told the rules, these check it kept them
     if len(text) > max_model_text:
         return "the report was too long"
     if head_count_pattern.search(text):
@@ -298,7 +282,6 @@ def write_with_model(facts, url, key, model, timeout=20):
 
 
 def report(db, minutes=30, llm=None, now=None, online_window=60, detecting_window=30):
-    # the full report, the text plus the facts it came from
     # llm is (url, key, model) or None, the facts always come with the text so coordinators can check them
     facts = gather(db, minutes, now, online_window, detecting_window)
     if llm and all(llm):

@@ -9,7 +9,6 @@ images are 640 by 512, 8 bit grayscale
 import json
 from pathlib import Path
 
-# class ids in the dataset's json files
 person_id = 0
 bicycle_id = 2
 dont_care_id = 4

@@ -36,7 +36,6 @@ width_column, height_column, aspect_column = 0, 1, 4
 
 
 def collect(records, keep_negatives=1.0, seed=0):
-    # network inputs for the candidates in every image, whether each sits on a person, and its box target
     # keep_negatives below 1 keeps only that share of spots that are not people, to save memory when training
     rng = np.random.default_rng(seed)
     patches, scalars, labels, targets, owners, boxes = [], [], [], [], [], []
@@ -106,7 +105,6 @@ def build(scalar_mean, scalar_std):
 
 
 def weights_of(net, scalar_mean, scalar_std):
-    # the trained numbers in the layout src/person_cnn.py reads
     out = {p.name: p.asnumpy().astype(np.float32) for p in net.get_parameters()}
     layers = ("conv1", "conv2", "conv3", "dense1", "dense2")
     out = {name: value for name, value in out.items() if name.split(".")[0] in layers}

@@ -132,8 +132,6 @@ def test_template_report_with_nothing_seen(tmp_path):
     assert "No sightings of people" in text
 
 
-# language model
-
 class fake_model(BaseHTTPRequestHandler):
     # answers like an openai style chat api, or fails when told to
     reply = {"choices": [{"message": {"content": "Area 1 needs attention first."}}]}
@@ -199,8 +197,6 @@ def test_unreachable_model_falls_back_to_the_template(db):
 def test_no_model_settings_use_the_template(db):
     assert reports.report(db, 30, (None, None, None), now=now)["source"] == "template"
 
-
-# api
 
 def test_report_api(db):
     client = create_app(db, token="secret", llm=(None, None, None)).test_client()

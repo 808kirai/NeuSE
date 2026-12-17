@@ -27,7 +27,7 @@ from pathlib import Path
 
 import cv2
 
-# put the project root on the path so src can be imported
+# so src can be imported
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.config import config
@@ -56,10 +56,8 @@ def altitude_band(altitude):
 
 
 def make_detector(name=None):
-    # returns a function that takes an 8 bit frame and gives back (box, score) pairs
-    # plus the score a hit needs to count, None when every hit counts
-    # a trained model plugs in here later with the same shape, so the scoring stays the same
-    # scoring never logs anything, so the pipeline gets a throwaway database instead of the unit's own
+    # gives a function from a frame to (box, score) pairs, and the score a hit needs, None when all count
+    # scoring logs nothing, so the pipeline gets a throwaway database
     saved_db = config.db_path
     # windows can hold the file a moment after it closes, so a failed clean up is not an error
     with tempfile.TemporaryDirectory(prefix="neuse-score-", ignore_cleanup_errors=True) as folder:
@@ -82,7 +80,6 @@ def make_detector(name=None):
 
 
 def detect_all(records, detect):
-    # runs the detector on every image and returns the hits and time per image
     detections, times = [], []
     for record in records:
         frame = cv2.imread(str(record["path"]), cv2.IMREAD_GRAYSCALE)
@@ -99,7 +96,6 @@ def in_group(record, group):
 
 
 def above(dets, cutoff):
-    # the hits that pass the detector's own threshold
     return [box for box, s in dets if cutoff is None or s >= cutoff]
 
 
@@ -111,7 +107,6 @@ def score(records, detections, rule, cutoff=None):
         for group in groups:
             if in_group(record, group):
                 add_counts(totals[group], counts)
-    # groups with no images are left out
     return {group: summarize(total) for group, total in totals.items() if total}
 
 
@@ -156,8 +151,7 @@ def save_vis(records, detections, out_dir, count, cutoff=None):
 
 
 def evaluate(records, vis_dir=None, vis_count=20, detector=None, **settings):
-    # scores one detector and setting, e.g. evaluate(records, detector="warm-spots", thermal_threshold=200)
-    # the settings only change warm-spots, unset ones keep their config value, and config is put back afterwards
+    # settings only change warm-spots, and config is put back afterwards
     unknown = set(settings) - set(tunable)
     if unknown:
         raise ValueError(f"unknown settings {sorted(unknown)}")

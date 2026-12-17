@@ -51,8 +51,6 @@ def test_a_huge_footprint_is_refused_instead_of_filling_memory():
     assert geo.cells_in([(0, 0), (0, 10), (10, 10), (10, 0)]) == set()
 
 
-# unit side
-
 # a cool scene with gentle texture and nothing warm in it, so the camera can see but finds nobody
 scene = (60 + 20 * np.sin(np.arange(640)[None, :] / 15) + np.zeros((512, 1))).astype(np.uint8)
 
@@ -86,8 +84,7 @@ def test_a_blind_camera_never_marks_ground_searched(isolated_db, monkeypatch, bl
 
 
 def test_a_blind_camera_shows_as_not_searching(isolated_db, monkeypatch):
-    # the status note keeps the time of the last frame the camera could see through
-    # so the command center's not searching warning appears while the frames are blind
+    # keeps the last seeing frame's time, so not searching shows while the camera is blind
     from src.logger import read_status
     monkeypatch.setattr(config, "status_every", 0.0)
     pipe = thermal_pipeline()
@@ -162,8 +159,6 @@ def test_a_failed_link_keeps_coverage_waiting(isolated_db, monkeypatch):
     assert sync.sync_coverage(offline) is None
     assert saved_cells(isolated_db)[2] == 0
 
-
-# command center side
 
 def cell(row=-6432, col=184086, minutes_ago=0):
     moment = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
