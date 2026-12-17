@@ -1,0 +1,22 @@
+# style checks, run with  ruff check .  and in ci
+line-length = 125
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+    "B905",    # zip lengths are equal by construction
+    "RUF046",  # int(round(x)) is needed for numpy floats
+    "UP017",   # timezone.utc reads as clearly as datetime.UTC
+    "E731",    # small lambdas are fine
+    "SIM105",  # try, except, pass reads clearer here than contextlib.suppress
+]
+
+[lint.per-file-ignores]
+"dashboard/app.py" = ["E402"]  # src is put on the path before it is imported
+"scripts/*.py" = ["E402"]
+"tests/**" = ["E402", "RUF012", "RUF059"]
+
+[lint.isort]
+known-first-party = ["src", "command_center", "dashboard", "demo_units", "evaluate_hit_uav", "prepare_hit_uav",
+                     "simulate_feed", "train_person_check", "train_person_cnn"]

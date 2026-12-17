@@ -1,11 +1,10 @@
 import importlib.util
 import os
+from contextlib import closing
 
 import cv2
 import numpy as np
 import pytest
-
-from contextlib import closing
 
 from src.config import config
 from src.logger import connect

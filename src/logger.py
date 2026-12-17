@@ -3,6 +3,7 @@ import sqlite3
 import uuid
 from contextlib import closing
 from datetime import datetime, timedelta
+
 from src.config import check_unit_id, config
 
 log = logging.getLogger(__name__)

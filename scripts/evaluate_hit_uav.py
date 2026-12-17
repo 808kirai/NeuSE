@@ -14,7 +14,7 @@ usage
     python scripts/evaluate_hit_uav.py --dataset C:/Users/you/datasets/hit-uav --split test
     python scripts/evaluate_hit_uav.py --dataset C:/Users/you/datasets/hit-uav --split test --detector warm-spots
     python scripts/evaluate_hit_uav.py --dataset C:/Users/you/datasets/hit-uav --split val --sweep
-    python scripts/evaluate_hit_uav.py --dataset ... --split test --threshold 200 --min-area 60 --save-vis C:/Users/you/neuse-vis
+    python scripts/evaluate_hit_uav.py --dataset ... --split test --threshold 200 --min-area 60 --save-vis ../neuse-vis
 """
 import argparse
 import itertools

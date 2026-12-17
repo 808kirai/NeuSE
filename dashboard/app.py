@@ -1,3 +1,4 @@
+import logging
 import os
 import sqlite3
 import sys
@@ -9,11 +10,13 @@ project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from flask import Flask, render_template, jsonify
-from src.logger import data_logger, connect, read_status
+from flask import Flask, jsonify, render_template
+
+from src.logger import connect, data_logger, read_status
 
 # local web dashboard that shows what the pipeline has logged
 app = Flask(__name__)
+log = logging.getLogger("neuse.dashboard")
 
 # make sure the table exists without touching saved detections
 data_logger()
@@ -40,7 +43,7 @@ def fetch_telemetry(limit=15):
         status = read_status()
     except sqlite3.Error as err:
         # a locked or broken database shows as empty instead of crashing the page
-        print(f"could not read detections {err}")
+        log.warning("could not read detections, %s", err)
         return [], 0, 0, 0, None
 
     return [dict(r) for r in rows], total, queued, refused, status

@@ -59,7 +59,7 @@ def pending(limit):
     # the detections to send next, the newest first and a few of the oldest
     # every batch carries the current picture, and old sightings still get out while new ones keep coming
     reserve = max(1, int(limit * oldest_share)) if limit > 1 else 0
-    fields = ", ".join(("id",) + columns)
+    fields = ", ".join(("id", *columns))
     with closing(connect()) as conn:
         conn.row_factory = sqlite3.Row
         newest = conn.execute(f"""
@@ -291,9 +291,8 @@ def run(send, interval=None, max_wait=None, stop=lambda: False, sleep=time.sleep
                 send_status(status_note())
             except send_error as err:
                 error = error or f"status sync failed, {err}"
-        if send_coverage is not None and not result["error"]:
-            if sync_coverage(send_coverage) is None:
-                error = error or "coverage sync failed"
+        if send_coverage is not None and not result["error"] and sync_coverage(send_coverage) is None:
+            error = error or "coverage sync failed"
         if result["refused"]:
             log.warning("the command center refused %s detections, %s are now held on this unit, "
                         "fix the cause then run python -m src.sync --retry-refused", result["refused"], refused_count())
@@ -350,9 +349,8 @@ def main():
             send_status(status_note())
         except send_error as err:
             errors.append(f"status sync failed, {err}")
-        if not result["error"]:
-            if sync_coverage(send_coverage) is None:
-                errors.append("coverage sync failed")
+        if not result["error"] and sync_coverage(send_coverage) is None:
+            errors.append("coverage sync failed")
         print(f"sent {result['synced']}, refused {result['refused']}, still queued {result['pending']}" +
               (f", {'; '.join(errors)}" if errors else ""))
         # scheduled jobs must distinguish delivery failures and held rows from success

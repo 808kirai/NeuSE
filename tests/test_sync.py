@@ -1,11 +1,11 @@
 import gzip
-import json
 import os
 import socket
 import sqlite3
 import subprocess
 import sys
 import threading
+from datetime import datetime
 
 import cv2
 import numpy as np
@@ -16,8 +16,6 @@ from command_center import store
 from command_center.app import create_app, unzip
 from src import sync
 from src.config import config
-from datetime import datetime
-
 from src.logger import data_logger, prune
 from src.pipeline import thermal_pipeline
 
@@ -123,7 +121,7 @@ def test_batches_lead_with_the_newest_and_keep_room_for_the_oldest(isolated_db):
     # 90 newest first, then the 10 oldest
     assert batches[0][:90] == list(range(249, 159, -1)) and batches[0][90:] == list(range(10))
     # every detection went exactly once
-    assert sorted(sum(batches, [])) == list(range(250))
+    assert sorted(uid for batch in batches for uid in batch) == list(range(250))
 
 
 def test_old_sightings_still_get_out_when_new_ones_keep_coming(isolated_db):
@@ -391,7 +389,7 @@ def test_command_center_checks_each_detection(center):
         {**good, "uid": "nothex"},
         "not a detection",
     ]
-    reply = center([good] + bad)
+    reply = center([good, *bad])
     assert reply["accepted"] == [good["uid"]]
     assert set(reply["rejected"]) == {"b" * 32, "c" * 32, "d" * 32, "e" * 32, "f" * 32, "1" * 32, "nothex"}
     assert store.count(center.db) == 1

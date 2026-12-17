@@ -242,6 +242,8 @@ To run the pipeline once on a test frame, use `python -m src.pipeline`.
 
 Two speed checks depend on the computer, so they only run when asked for, with `NEUSE_TIMING_TESTS=1 python -m pytest -q tests`.
 
+Style is checked with `ruff check .`, using the rules in `ruff.toml`, and CI runs the same check on every change.
+
 To try store and forward on one computer, use three terminals. Stop and start the command center to watch detections wait and then arrive.
 
 ```bash

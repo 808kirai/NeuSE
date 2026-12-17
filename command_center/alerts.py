@@ -16,12 +16,14 @@ install huaweicloudsdksmn, and set
     NEUSE_SMN_PROJECT_ID, the project id of that region
     CLOUD_SDK_AK and CLOUD_SDK_SK, an access key pair, the names huawei cloud's own sdk uses
 """
+import logging
 import os
-import sys
 import threading
 from datetime import datetime, timedelta, timezone
 
 from command_center import reports, store
+
+log = logging.getLogger("neuse.command_center")
 
 # smn allows at most 490 characters in a text and no square brackets
 max_text = 490
@@ -184,4 +186,4 @@ class watcher:
         try:
             self.check_now()
         except Exception as err:  # a database hiccup must not kill the thread with a traceback on every sync
-            print(f"warning, alert check failed, {type(err).__name__}: {err}", file=sys.stderr)
+            log.warning("alert check failed, %s: %s", type(err).__name__, err)

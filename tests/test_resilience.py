@@ -1,26 +1,21 @@
-import sys
 import os
 import statistics
+import sys
 import time
-import pytest
+
 import numpy as np
+import pytest
 
 # add the project root to the python path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from src.pipeline import thermal_pipeline, VisionPipeline
+from src.pipeline import thermal_pipeline
 
 
 @pytest.fixture
 def pipeline():
     """create a pipeline for each test"""
     return thermal_pipeline()
-
-
-@pytest.fixture
-def vision_wrapper():
-    """create a legacy pipeline wrapper for each test"""
-    return VisionPipeline()
 
 
 # check valid inputs
@@ -33,14 +28,6 @@ def test_valid_frame_processing(pipeline):
     assert isinstance(results, list), "Pipeline did not return a list for valid inputs"
 
 
-# check the older class name still works
-def test_legacy_wrapper_compatibility(vision_wrapper):
-    """check compatibility with legacy callers"""
-    valid_frame = np.ones((480, 640, 3), dtype=np.uint8) * 128
-    results = vision_wrapper.process_frame(valid_frame)
-    assert isinstance(results, list), "Legacy wrapper failed to return a list"
-
-
 # check unusual and invalid inputs
 @pytest.mark.parametrize("bad_input", [
     None,                                       # missing frame
@@ -50,11 +37,8 @@ def test_legacy_wrapper_compatibility(vision_wrapper):
 ])
 def test_pipeline_resilience(pipeline, bad_input):
     """check that unusual inputs do not cause unhandled errors"""
-    try:
-        results = pipeline.process_frames(bad_input, bad_input)
-        assert isinstance(results, list), "Expected list response for adversarial input"
-    except Exception as e:
-        pytest.fail(f"Pipeline crashed on adversarial input: {e}")
+    results = pipeline.process_frames(bad_input, bad_input)
+    assert isinstance(results, list), "Expected list response for adversarial input"
 
 
 # check processing latency

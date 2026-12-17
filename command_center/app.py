@@ -182,7 +182,7 @@ def create_app(db_path=None, token=None, llm=None, unit_tokens=None, alert_setti
     # alerts for coordinators when an area gets several strong sightings, see command_center/alerts.py
     watch = alerts.watcher(db, alert_settings)
     if watch.problem:
-        print(f"warning, {watch.problem}, alerts are still shown on the map", file=sys.stderr)
+        log.warning("%s, alerts are still shown on the map", watch.problem)
 
     def who():
         g.caller = caller = identify()

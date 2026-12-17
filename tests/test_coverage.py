@@ -13,7 +13,6 @@ from command_center import reports, store
 from command_center.app import create_app
 from src import geo, sync
 from src.config import config
-from src.logger import data_logger
 from src.pipeline import thermal_pipeline
 
 here = (-1.2864, 36.8172)

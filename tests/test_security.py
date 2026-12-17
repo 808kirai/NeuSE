@@ -274,7 +274,7 @@ def test_control_characters_are_removed_from_a_model_report(monkeypatch, facts):
             return False
 
         def read(self):
-            return json.dumps({"choices": [{"message": {"content": "Area 1‮ needs\x07 attention."}}]}).encode()
+            return json.dumps({"choices": [{"message": {"content": "Area 1\u202e needs\x07 attention."}}]}).encode()
 
     monkeypatch.setattr(reports.urllib.request, "urlopen", reply)
     assert reports.write_with_model(facts, "https://example.com/v1", "k", "m") == "Area 1 needs attention."

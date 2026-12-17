@@ -1,8 +1,9 @@
-import sys
 import os
 import statistics
-import unittest
+import sys
 import time
+import unittest
+
 import cv2
 import numpy as np
 
@@ -10,6 +11,7 @@ import numpy as np
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from src.pipeline import thermal_pipeline
+
 
 # robustness and speed checks written with unittest
 # pytest runs these too and gives them their own test database
@@ -46,7 +48,7 @@ class TestPipelineRobustness(unittest.TestCase):
         # generate noisy rubble-like background
         rgb_rubble = np.random.randint(0, 50, (480, 640, 3), dtype=np.uint8)
         thermal_rubble = np.random.randint(0, 80, (480, 640, 3), dtype=np.uint8)
-        
+
         # add a simulated thermal target
         cv2.rectangle(thermal_rubble, (200, 150), (260, 250), (255, 255, 255), -1)
 

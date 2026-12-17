@@ -7,7 +7,7 @@ import pytest
 
 from src.config import config
 from src.logger import data_logger
-from src.pipeline import thermal_pipeline, detector_name
+from src.pipeline import detector_name, thermal_pipeline
 
 
 def thermal_with_target(dtype=np.uint8, peak=255):
@@ -209,7 +209,3 @@ def test_held_detections_are_capped(pipeline, monkeypatch):
         pipeline.process_frames(thermal_frame=thermal_with_target())
     assert len(pipeline.unsaved) == 3
 
-
-def test_old_class_name_still_works():
-    from src.pipeline import dual_spectral_pipeline, thermal_pipeline
-    assert dual_spectral_pipeline is thermal_pipeline

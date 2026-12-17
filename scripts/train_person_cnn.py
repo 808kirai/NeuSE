@@ -23,10 +23,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.hit_uav import load_split
-from src.integrity import record
+from src.integrity import record as record_checksum
 from src.metrics import center_inside
 from src.person_cnn import forward, inputs, layout_version, scalar_count
-from train_person_check import by_image, calibrate, pick_threshold
+from train_person_check import calibrate, pick_threshold
 
 models = Path(__file__).resolve().parent.parent / "models"
 # boxes overlapping more than this are the same person
@@ -108,7 +108,8 @@ def build(scalar_mean, scalar_std):
 def weights_of(net, scalar_mean, scalar_std):
     # the trained numbers in the layout src/person_cnn.py reads
     out = {p.name: p.asnumpy().astype(np.float32) for p in net.get_parameters()}
-    out = {name: value for name, value in out.items() if name.split(".")[0] in ("conv1", "conv2", "conv3", "dense1", "dense2")}
+    layers = ("conv1", "conv2", "conv3", "dense1", "dense2")
+    out = {name: value for name, value in out.items() if name.split(".")[0] in layers}
     out["scalar_mean"], out["scalar_std"] = scalar_mean, scalar_std
     return out
 
@@ -201,7 +202,7 @@ def train(dataset, out=None, epochs=12, negatives_per_person=4, batch=256, seed=
              scale=np.float64(scale), shift=np.float64(offset), threshold=np.float64(threshold),
              overlap=np.float32(overlap), **weights)
     # so the unit can tell these weights from changed ones, see src/integrity.py
-    record(out)
+    record_checksum(out)
     print(f"saved {out}")
 
     if export:

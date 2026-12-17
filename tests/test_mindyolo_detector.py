@@ -21,7 +21,7 @@ def fake_model(rows, size=640):
     # a runner that checks the input it gets and answers with fixed rows
     def run(batch):
         assert batch.shape == (1, 3, size, size) and batch.dtype == np.float32
-        assert 0.0 <= batch.min() and batch.max() <= 1.0
+        assert batch.min() >= 0.0 and batch.max() <= 1.0
         return np.array([rows], np.float32)
     return run
 
