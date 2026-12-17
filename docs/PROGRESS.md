@@ -291,9 +291,9 @@ The docs, Template 1 and the technical paper now call the store an outbox, sent 
 
 Eleven update requests from GitHub were open. Several were the same update twice, because the root entry now also reads the command center's files, and one would have broken alert texts: it raised the SMN SDK to 3.1.225, which needs huaweicloudsdkcore 3.1.225 or newer, while core stayed at 3.1.222 and the SDK is installed without its own checks. This change takes the safe ones together instead:
 
-- numpy 2.5.5 and cryptography 51.0.1 for the field unit, and cryptography 51.0.1, certifi 2026.11.20, pymongo 4.20.3 and pyyaml 6.0.5 for the command center
+- numpy 2.5.5, cryptography 51.0.1 and opencv 5.1.0.95 for the field unit, and cryptography 51.0.1, certifi 2026.11.20, pymongo 4.20.3 and pyyaml 6.0.5 for the command center
 - the SMN SDK and its core both at 3.1.227. That release allows the fixed pyasn1, so only pymongo is still held back by its pins, and the comments and docs/SAFETY.md now say so. Publishing through the SDK to a local test server was checked again, and the request was signed and sent as SMN expects
-- opencv stays at 5.0.0.93, since the move to 5.1 was undone on 6 December
+- opencv 5.1 comes back. It was merged on 6 December and undone only because another update then conflicted with it, not because it broke anything, and all tests pass with it
 - GitHub now reads both folders from one entry and sends each week's updates as one request, and the Docker image only takes Python 3.12 patch releases, since the project is tested on 3.12
 
 374 tests pass.
