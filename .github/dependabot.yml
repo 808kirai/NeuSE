@@ -1,20 +1,34 @@
 # asks github to propose updates when a pinned package, action or base image has a newer release
 # security updates come through the same way, each one is checked by the tests before it is merged
+# one pip entry covers both folders, so an update to a package pinned in both comes once,
+# and each week's updates arrive together in one pull request
 version: 2
 updates:
   - package-ecosystem: pip
-    directory: /
+    directories:
+      - /
+      - /command_center
     schedule:
       interval: weekly
-  - package-ecosystem: pip
-    directory: /command_center
-    schedule:
-      interval: weekly
+    groups:
+      python-packages:
+        patterns:
+          - "*"
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
   - package-ecosystem: docker
     directory: /deploy
     schedule:
       interval: weekly
+    ignore:
+      # the project is tested on python 3.12, so only its patch releases are taken
+      - dependency-name: python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
