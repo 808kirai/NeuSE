@@ -1,5 +1,7 @@
 Architecture
 
+![NeuSE architecture](architecture.png)
+
 NeuSE has two halves. Field units work with no network, and a command center brings their results together. The field unit and the command center with its coordinator map are built and run locally. Situation reports are built too. Moving the command center to Huawei Cloud is planned.
 
 Field unit, built

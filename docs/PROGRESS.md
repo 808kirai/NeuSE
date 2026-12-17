@@ -322,3 +322,7 @@ The same review went through the code for leftovers:
 2026-12-17 - Fewer comments
 
 Comments that only repeated the code, and section headers in the tests, were removed, and long ones were shortened. Those that say why something is done, give a safety reason or explain a number were kept. Comment lines in the Python files went from 876 to 594, and the four command center module docstrings now point to docs/SAFETY.md, docs/DEPLOY.md and the README for the details they used to repeat. A check that compared each file's code before and after, without its comments and docstrings, found no change, and 372 tests pass.
+
+2026-12-17 - Quick start and diagram at the top of the README
+
+The README's first screen now shows the architecture diagram and a quick start that runs the tests, a field unit on made up frames and its dashboard, with no dataset or network needed. The diagram is also at the top of docs/ARCHITECTURE.md. Every command that sets a setting now has a PowerShell line beside the bash one, in the README and docs/DEPLOY.md, since the bash form fails on Windows. The quick start and the PowerShell store and forward steps were run on Windows: the command center answered and a unit's 10 sightings arrived with none refused. Issue 3, training a person detector to replace the heat threshold baseline, was closed as done by the person check.
