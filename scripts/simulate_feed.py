@@ -55,7 +55,7 @@ def replay(args):
     if not images:
         sys.exit(f"no jpg or png images in {args.replay}")
     pipe = thermal_pipeline()
-    for step, path in enumerate(images[:args.frames]):
+    for _step, path in enumerate(images[:args.frames]):
         frame = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
         hits = pipe.process_frames(thermal_frame=frame)
         print(f"{path.name}  {len(hits)} detections in {pipe.last_latency_ms:.2f}ms")

@@ -11,8 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from src.config import config
 from src.hit_uav import splits
 from src.metrics import iou
-from src.person_check import (feature_count, find_candidates, frame_features, person_check, shrink,
-                              suppress_overlaps)
+from src.person_check import feature_count, find_candidates, frame_features, person_check, shrink, suppress_overlaps
 from src.pipeline import person_check_name, thermal_pipeline
 
 

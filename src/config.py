@@ -80,7 +80,7 @@ class config:
 
     # contrast boost applied before the threshold in the warm-spots detector
     # a higher clip limit boosts harder, smaller tiles boost more locally
-    # people in drone footage are only about 14 by 15 pixels, so strong settings can blur them into the background
+    # people in drone footage are only about 12 by 19 pixels, so strong settings can blur them into the background
     clahe_clip_limit = 2.0
     clahe_tile_grid = 8
 

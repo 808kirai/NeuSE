@@ -305,3 +305,16 @@ A review of the repository against a cleanup checklist found nothing secret or g
 - `.env.example` in the project folder lists the field unit's and dashboard's settings with their defaults and how to load them in bash or PowerShell, since only the command center had one. Both ways of loading it were checked
 - `deploy/.env.example` gains the optional `NEUSE_SMN_ENDPOINT`, and the README now lists the two settings for the MySQL tests
 - `.gitignore` names the pytest and ruff caches instead of relying on the files those tools leave inside them
+
+2026-12-17 - Code tidied and style checked in CI
+
+The same review went through the code for leftovers:
+
+- a test held an invisible right to left control character on purpose, to check reports strip it. It is now written as `‮`, so the file has no hidden characters
+- the two old names for the pipeline, `dual_spectral_pipeline` and `VisionPipeline.process_frame`, had no callers left except their own tests, so both and their two tests are gone
+- three warnings from inside the running servers now go through logging instead of print, so they land in the server log with everything else. The prints that remain are startup lines and command line output
+- a test that caught every error only to fail the test now lets pytest report it, with the full traceback
+- unused imports, training loops whose variable hid an imported function, and a comment that still gave the old person size of 14 by 15 pixels were fixed
+- `ruff.toml` sets the style rules, everything passes them, and CI now runs `ruff check` on every change
+
+372 tests pass, two fewer than before because the old names' tests went with them.

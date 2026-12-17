@@ -5,6 +5,7 @@ from collections import deque
 
 import cv2
 import numpy as np
+
 from src.config import config
 from src.geo import cells_in, footprint, ground_position
 from src.logger import data_logger, note_coverage, now
@@ -328,16 +329,6 @@ class thermal_pipeline:
         scaled = (gray - low) * (255 / (high - low))
         return np.clip(scaled, 0, 255).astype(np.uint8)
 
-
-# the first name of the class, kept so older callers still work
-# it only ever used the thermal frame, so the new name says what it does
-dual_spectral_pipeline = thermal_pipeline
-
-
-# keeps older callers working
-class VisionPipeline(thermal_pipeline):
-    def process_frame(self, rgb_frame=None, thermal_frame=None):
-        return self.process_frames(rgb_frame, thermal_frame)
 
 
 # quick check with one fake warm body in an empty scene

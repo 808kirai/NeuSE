@@ -37,9 +37,7 @@ def match_image(detections, people, ignore=(), others=(), rule="iou", iou_thresh
     for d, det in enumerate(detections):
         for p, person in enumerate(people):
             overlap = iou(det, person)
-            if rule == "iou" and overlap >= iou_threshold:
-                pairs.append((overlap, d, p))
-            elif rule == "center" and center_inside(det, person):
+            if (rule == "iou" and overlap >= iou_threshold) or (rule == "center" and center_inside(det, person)):
                 pairs.append((overlap, d, p))
 
     # best overlaps claim their match first, so the result does not depend on detection order
@@ -78,7 +76,7 @@ def average_precision(images, iou_threshold=0.5):
     # uses the coco method of 101 recall points so it lines up with mindyolo's own results
     ranked = []
     total_people = 0
-    for index, (detections, people, ignore) in enumerate(images):
+    for index, (detections, people, _) in enumerate(images):
         total_people += len(people)
         for box, score in detections:
             ranked.append((score, index, box))

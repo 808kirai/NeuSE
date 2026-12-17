@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import itertools
 import json
 import math
 import random
@@ -420,7 +421,7 @@ def test_demo_flights_never_jump():
     base = (-1.286389, 36.817223)
     for index in range(3):
         points = [flight_path(index, 3, base, step) for step in range(1200)]
-        for a, b in zip(points, points[1:]):
+        for a, b in itertools.pairwise(points):
             north = (b[0] - a[0]) * metres_per_degree
             east = (b[1] - a[1]) * metres_per_degree * math.cos(math.radians(base[0]))
             # 10 m along a line, or that plus 40 m across to the next one
