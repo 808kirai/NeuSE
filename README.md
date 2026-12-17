@@ -4,6 +4,23 @@ Neural Sentinel Edge helps rescue teams find survivors in thermal camera footage
 
 Built for the Huawei ICT Competition 2026–2027 Innovation Track.
 
+![NeuSE architecture, field units that work offline and sync to a command center](docs/architecture.png)
+
+Quick start
+
+With Python 3.12, this runs the tests, then a field unit on made up thermal frames and its dashboard. No dataset or network is needed, and the commands are the same in bash and PowerShell.
+
+```bash
+git clone https://github.com/808kirai/NeuSE.git
+cd NeuSE
+pip install -r requirements.txt
+python -m pytest -q tests
+python scripts/simulate_feed.py --frames 120
+python dashboard/app.py
+```
+
+Then open http://127.0.0.1:5000. To add the command center and its coordinator map, see Run it below.
+
 Why it matters
 
 After earthquakes and floods, or in remote areas, the network is often the first thing to go. AI tools that depend on the cloud stop working just when rescuers need them most. NeuSE keeps detection on the device, so it works offline, and is designed to share results with the wider team once a link is back.
@@ -240,7 +257,7 @@ python dashboard/app.py
 
 To run the pipeline once on a test frame, use `python -m src.pipeline`.
 
-Two speed checks depend on the computer, so they only run when asked for, with `NEUSE_TIMING_TESTS=1 python -m pytest -q tests`.
+Two speed checks depend on the computer, so they only run when asked for, with `NEUSE_TIMING_TESTS=1 python -m pytest -q tests`, or in PowerShell `$env:NEUSE_TIMING_TESTS=1; python -m pytest -q tests`.
 
 Style is checked with `ruff check .`, using the rules in `ruff.toml`, and CI runs the same check on every change.
 
@@ -260,10 +277,27 @@ python scripts/simulate_feed.py --replay ../datasets/hit-uav/normal_json/test --
 curl -H "Authorization: Bearer pick-a-secret" http://127.0.0.1:8000/api/v1/units
 ```
 
+The same in PowerShell, where a setting is given with `$env:` before the command:
+
+```powershell
+# terminal 1
+$env:NEUSE_CC_TOKEN="pick-a-secret"; python -m command_center.app
+
+# terminal 2
+$env:NEUSE_SYNC_TOKEN="pick-a-secret"; python -m src.sync --url http://127.0.0.1:8000
+
+# terminal 3, made up frames when the dataset is not there
+python scripts/simulate_feed.py --frames 60
+```
+
 To watch several units at once, start the command center and open http://127.0.0.1:8000 in a browser, then fly the demo units. Each one is its own process with its own database.
 
 ```bash
 NEUSE_SYNC_TOKEN=pick-a-secret python scripts/demo_units.py --frames-dir ../datasets/hit-uav/normal_json/test --units 3
+```
+
+```powershell
+$env:NEUSE_SYNC_TOKEN="pick-a-secret"; python scripts/demo_units.py --frames-dir ../datasets/hit-uav/normal_json/test --units 3
 ```
 
 To check the results yourself, clone HIT-UAV outside the project. It is about 1.3 GB.

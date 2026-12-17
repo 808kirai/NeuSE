@@ -66,7 +66,7 @@ The first gives mAP@0.5 0.670 on the 579 test images, as reported in the README.
 docker rm -f neuse
 ```
 
-Without Docker, `NEUSE_CC_TOKEN=PASTE-THE-TOKEN python -m command_center.app` runs the same command center straight from the code, on http://127.0.0.1:8000.
+Without Docker, `NEUSE_CC_TOKEN=PASTE-THE-TOKEN python -m command_center.app`, or in PowerShell `$env:NEUSE_CC_TOKEN="PASTE-THE-TOKEN"; python -m command_center.app`, runs the same command center straight from the code, on http://127.0.0.1:8000.
 
 Part 2. On Huawei Cloud
 
@@ -147,6 +147,10 @@ On each field unit, sync to the new address with that unit's own token.
 
 ```bash
 NEUSE_UNIT_ID=unit-1 NEUSE_SYNC_TOKEN=unit-1-token python -m src.sync --url https://neuse.example.org
+```
+
+```powershell
+$env:NEUSE_UNIT_ID="unit-1"; $env:NEUSE_SYNC_TOKEN="unit-1-token"; python -m src.sync --url https://neuse.example.org
 ```
 
 To fill the map for a demo, fly the demo units from any computer with the HIT-UAV test images. The coordinator token can send for any unit.
