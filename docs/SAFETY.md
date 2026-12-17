@@ -65,7 +65,7 @@ The code and its packages, OWASP LLM03 and ML06
 
 - Every package is pinned to an exact version
 - CI audits every installed package for known vulnerabilities with pip-audit, installed exactly as the Docker image installs them
-- The audit found that Huawei Cloud's SMN SDK pins pymongo 4.18.2 and pyasn1 0.6.3, which have known vulnerabilities, even in its newest release. The SDK is now installed without its pins, from `command_center/requirements-smn.txt`, with pymongo 4.18.3 and pyasn1 0.6.5 from `command_center/requirements.txt`. Publishing through the SDK to a test server was checked with these versions, and the request was signed and sent as SMN expects
+- The audit found that Huawei Cloud's SMN SDK pinned pymongo 4.18.2 and pyasn1 0.6.3, which have known vulnerabilities. Since release 3.1.227 it allows the fixed pyasn1, but it still pins pymongo 4.18.2. The SDK is installed without its pins, from `command_center/requirements-smn.txt`, with the fixed versions from `command_center/requirements.txt`. Publishing through the SDK to a test server was checked, and the request was signed and sent as SMN expects
 - GitHub's CodeQL code scanning checks the Python code on every push to main, every pull request and once a week. Its first scan found 7 issues. Three were real, the access log wrote the request path as given, so a path with an encoded line break could forge a log line. Four were in the tests, which checked HTML with a pattern and addresses by matching text. All 7 were fixed, the tests now read the page with an HTML parser and the policy by its parts
 - Dependabot proposes updates for Python packages, GitHub Actions and the Docker base image, and each one must pass the tests
 - The CI jobs get a read only token

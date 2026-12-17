@@ -286,3 +286,14 @@ The unit's outbox was sent strictly newest first, so coordinators see the curren
 A new test runs a unit that logs 100 sightings a round on a link that drops after one batch. Before the change the 300 sightings it started with never left the unit, now the 50 oldest are through after five rounds and nothing is sent twice. The test fails on the old code and passes on the new. 374 tests pass.
 
 The docs, Template 1 and the technical paper now call the store an outbox, sent newest first with room for the oldest, since a strict newest first order behaves more like a stack than a queue.
+
+2026-12-17 - Package updates in one go, and fewer update requests
+
+Eleven update requests from GitHub were open. Several were the same update twice, because the root entry now also reads the command center's files, and one would have broken alert texts: it raised the SMN SDK to 3.1.225, which needs huaweicloudsdkcore 3.1.225 or newer, while core stayed at 3.1.222 and the SDK is installed without its own checks. This change takes the safe ones together instead:
+
+- numpy 2.5.5, cryptography 51.0.1 and opencv 5.1.0.95 for the field unit, and cryptography 51.0.1, certifi 2026.11.20, pymongo 4.20.3 and pyyaml 6.0.5 for the command center
+- the SMN SDK and its core both at 3.1.227. That release allows the fixed pyasn1, so only pymongo is still held back by its pins, and the comments and docs/SAFETY.md now say so. Publishing through the SDK to a local test server was checked again, and the request was signed and sent as SMN expects
+- opencv 5.1 comes back. It was merged on 6 December and undone only because another update then conflicted with it, not because it broke anything, and all tests pass with it
+- GitHub now reads both folders from one entry and sends each week's updates as one request, and the Docker image only takes Python 3.12 patch releases, since the project is tested on 3.12
+
+374 tests pass.
